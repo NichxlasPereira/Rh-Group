@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Button } from "../Button";
 import { IconPaperclip, IconX } from "../icons";
 import { Field, inputClass } from "../attendance/formControls";
+import { Select } from "../Select";
 import { MAX_ATTACHMENT_MB, formatFileSize } from "@/lib/attendance";
 import {
   INVOICE_ACCEPT,
@@ -77,13 +78,13 @@ export function PortalInvoiceForm({ onCancel, onSent }: { onCancel: () => void; 
       {/* Celular: uma coluna. Computador: dados à esquerda, arquivos à direita, num cartão. */}
       <div className="flex flex-1 flex-col gap-5 px-4 pb-6 pt-2 lg:grid lg:flex-none lg:grid-cols-2 lg:gap-x-8 lg:rounded-[16px] lg:border lg:border-border lg:bg-surface lg:p-6">
         <Field label="Mês da nota (competência)">
-          <select value={competence} onChange={(e) => setCompetence(e.target.value)} className={inputClass(false) + " h-12 text-base"}>
+          <Select value={competence} onChange={(e) => setCompetence(e.target.value)} className={inputClass(false) + " h-12 text-base"}>
             {recentCompetences().map((c) => (
               <option key={c} value={c}>
                 {competenceLabel(c)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <div className="flex flex-col gap-2 text-sm lg:col-start-2 lg:row-span-3 lg:row-start-1">
