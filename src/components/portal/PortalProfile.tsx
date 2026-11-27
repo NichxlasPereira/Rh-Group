@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BrandArt, BrandDot } from "../brand";
+import { BrandDot } from "../brand";
+import { BandCompanyLogo, ProfileBand } from "../attendance/ProfileBand";
 import { IconFile } from "../icons";
 import { DocumentStatusBadge } from "../admission/DocumentStatusBadge";
 import {
@@ -190,11 +191,7 @@ export function PortalProfile() {
   return (
     <div className="flex flex-col gap-5 px-4 py-5 lg:p-0">
       {/* Cabeçalho: a mesma faixa grafite da ficha do RH, sem botões de ação. */}
-      <header
-        data-theme="dark"
-        className="brand-band relative flex flex-col items-start gap-4 overflow-clip rounded-[18px] px-5 py-6 text-ink sm:flex-row sm:items-center sm:gap-5 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.6)] sm:px-7"
-      >
-        <BrandArt variant="band" className="pointer-events-none absolute right-0 top-0 hidden h-full w-[380px] text-white/[0.12] sm:block" />
+      <ProfileBand brand={data.brand} className={`flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5 ${data.brand?.logoUrl ? "md:pr-[250px]" : ""}`}>
         <div className="relative shrink-0">
           {data.hasPhoto ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -215,7 +212,11 @@ export function PortalProfile() {
           <span aria-hidden="true" className="absolute -bottom-1 -right-1 h-[22px] w-[22px] rounded-full border-[3px] border-[#4b4d51] bg-ok" />
         </div>
         <div className="relative flex min-w-0 flex-col gap-2">
-          <span className="font-display text-[11px] font-medium uppercase tracking-[0.2em] text-white/80 sm:text-[11.5px]">
+          <span className="flex flex-wrap items-center gap-2 font-display text-[11px] font-medium uppercase tracking-[0.2em] text-white/80 sm:text-[11.5px]">
+            {/* No celular a logo vai no título (o cartão grande à direita só aparece em telas largas). */}
+            <span className="md:hidden">
+              <BandCompanyLogo brand={data.brand} />
+            </span>
             Colaborador{where ? ` · ${where}` : ""}
           </span>
           <h1 className="font-display text-[26px] font-semibold uppercase leading-none tracking-[0.02em] text-white sm:text-[38px]">
@@ -245,7 +246,7 @@ export function PortalProfile() {
             )}
           </div>
         </div>
-      </header>
+      </ProfileBand>
 
       <nav aria-label="Seções do perfil" className="flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]">
         {tabs.map((t) => (

@@ -17,6 +17,8 @@ export interface PortalProfileData {
     createdAt: string;
   };
   companyName: string | null;
+  /** Identidade da empresa do colaborador (arte do topo do perfil). */
+  brand: { name: string; color: string | null; accent: string | null; logoUrl: string | null } | null;
   hasPhoto: boolean;
   record: { key: string; label: string; type: string; value: string | null }[];
   occurrences: {

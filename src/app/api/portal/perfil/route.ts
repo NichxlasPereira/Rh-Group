@@ -5,6 +5,7 @@ import { DISPLAYABLE_IMAGE, SENSITIVE_TYPES, isPhotoDocument, maskFieldValue } f
 import { RECORD_FIELDS } from "@/lib/employeeRecord";
 import { PortalProfileData } from "@/lib/portalProfile";
 import { DocumentStatus } from "@/lib/admission";
+import { portalCompany } from "@/lib/portalCompany";
 
 /**
  * Perfil do próprio colaborador no portal: só leitura e só os dados dele.
@@ -16,7 +17,7 @@ export async function GET() {
   if ("response" in auth) return auth.response;
   const id = auth.employee.id;
 
-  const [employee, occurrences, documents, admission] = await Promise.all([
+  const [employee, occurrences, documents, admission, company] = await Promise.all([
     prisma.employee.findUnique({
       where: { id },
       include: { area: { select: { name: true } }, manager: { select: { name: true } } },
@@ -43,6 +44,7 @@ export async function GET() {
         contractingCompany: { select: { name: true } },
       },
     }),
+    portalCompany(auth.employee.department),
   ]);
   if (!employee) return NextResponse.json({ error: "Colaborador não encontrado." }, { status: 404 });
 
@@ -73,6 +75,15 @@ export async function GET() {
       createdAt: employee.createdAt.toISOString(),
     },
     companyName: admission?.contractingCompany?.name ?? null,
+    brand:
+      company && (company.brandColor || company.logoFile)
+        ? {
+            name: (company.shortName || company.name).trim(),
+            color: company.brandColor,
+            accent: company.accentColor,
+            logoUrl: company.logoFile ? `/api/portal/perfil/logo?v=${company.logoUpdatedAt?.getTime() ?? 0}` : null,
+          }
+        : null,
     hasPhoto,
     record,
     occurrences: occurrences.map((o) => ({
