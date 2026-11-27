@@ -191,7 +191,7 @@ export function PortalProfile() {
   return (
     <div className="flex flex-col gap-5 px-4 py-5 lg:p-0">
       {/* Cabeçalho: a mesma faixa grafite da ficha do RH, sem botões de ação. */}
-      <ProfileBand brand={data.brand} className={`flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5 ${data.brand?.logoUrl ? "md:pr-[250px]" : ""}`}>
+      <ProfileBand brand={data.brand} className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
         <div className="relative shrink-0">
           {data.hasPhoto ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -213,10 +213,8 @@ export function PortalProfile() {
         </div>
         <div className="relative flex min-w-0 flex-col gap-2">
           <span className="flex flex-wrap items-center gap-2 font-display text-[11px] font-medium uppercase tracking-[0.2em] text-white/80 sm:text-[11.5px]">
-            {/* No celular a logo vai no título (o cartão grande à direita só aparece em telas largas). */}
-            <span className="md:hidden">
-              <BandCompanyLogo brand={data.brand} />
-            </span>
+            {/* No celular a logo vai no título (a arte do canto só aparece em telas largas). */}
+            <BandCompanyLogo brand={data.brand} />
             Colaborador{where ? ` · ${where}` : ""}
           </span>
           <h1 className="font-display text-[26px] font-semibold uppercase leading-none tracking-[0.02em] text-white sm:text-[38px]">
