@@ -6,9 +6,9 @@ import { IconCalendarPlus, IconClock, IconFile, IconHome, IconLogout, IconMedica
 export type PortalView = "inicio" | "nota" | "perfil";
 
 const NAV: { key: PortalView; label: string; icon: (props: { className?: string }) => React.ReactNode }[] = [
-  { key: "perfil", label: "Meu perfil", icon: IconUser },
   { key: "inicio", label: "Início", icon: IconHome },
   { key: "nota", label: "Enviar nota fiscal", icon: IconFile },
+  { key: "perfil", label: "Meu perfil", icon: IconUser },
 ];
 
 /** O que vem depois no portal: aparece, mas ainda não abre. */

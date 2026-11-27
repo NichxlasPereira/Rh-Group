@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { INVOICE_STATUS_LABEL, InvoiceStatus, ServiceInvoice, competenceLabel, formatCents } from "@/lib/invoices";
 import { formatDateBR } from "@/lib/format";
 import { formatFileSize } from "@/lib/attendance";
-import { IconChevronLeft, IconChevronRight, IconFile, IconHome, IconLogout, IconPaperclip, IconUser } from "../icons";
-import { BrandDot, CffLogo } from "../brand";
+import { IconChevronLeft, IconChevronRight, IconFile, IconLogout, IconPaperclip, IconUser } from "../icons";
+import { BrandDot } from "../brand";
 import { PortalBrand } from "./PortalBrand";
 import { PortalInvoiceForm } from "./PortalInvoiceForm";
 import { PortalProfile } from "./PortalProfile";
@@ -23,8 +23,7 @@ const STATUS_STYLE: Record<InvoiceStatus, string> = {
 };
 
 export function PortalHome({ employee }: PortalHomeProps) {
-  // O portal abre no perfil do colaborador.
-  const [view, setView] = useState<PortalView>("perfil");
+  const [view, setView] = useState<PortalView>("inicio");
   const [invoices, setInvoices] = useState<ServiceInvoice[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const router = useRouter();
@@ -78,36 +77,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
         onLogout={logout}
         title="Meu perfil"
         hideBand
-        mobileHeader={
-          <header className="flex items-center justify-between gap-3 px-4 pb-1 pt-5">
-            <span className="flex items-center gap-3">
-              <CffLogo className="h-8 w-auto text-ink" />
-              <span className="border-l border-border-strong pl-3 font-display text-[12px] font-medium uppercase tracking-[0.18em] text-muted">
-                Portal
-              </span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setView("inicio")}
-                aria-label="Início"
-                title="Início"
-                className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-border text-ink transition hover:bg-surface"
-              >
-                <IconHome className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={logout}
-                aria-label="Sair"
-                title="Sair"
-                className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-border text-ink transition hover:bg-surface"
-              >
-                <IconLogout className="h-5 w-5" />
-              </button>
-            </span>
-          </header>
-        }
+        mobileHeader={backBar("Meu perfil")}
       >
         <PortalProfile />
       </PortalShell>
