@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BrandDot } from "../brand";
-import { BandCompanyLogo, ProfileBand } from "../attendance/ProfileBand";
+import { ProfileBand } from "../attendance/ProfileBand";
 import { IconFile } from "../icons";
 import { DocumentStatusBadge } from "../admission/DocumentStatusBadge";
 import {
@@ -190,47 +190,43 @@ export function PortalProfile() {
 
   return (
     <div className="flex flex-col gap-5 px-4 py-5 lg:p-0">
-      {/* Cabeçalho: a mesma faixa grafite da ficha do RH, sem botões de ação. */}
-      <ProfileBand brand={data.brand} className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
-        <div className="relative shrink-0">
-          {data.hasPhoto ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src="/api/portal/perfil/foto"
-              alt="Sua foto para crachá"
-              className="h-[88px] w-[88px] rounded-[20px] border-[3px] border-white/85 object-cover sm:h-[104px] sm:w-[104px] sm:rounded-[22px]"
-            />
-          ) : (
-            <div
-              role="img"
-              aria-label="Sem foto: suas iniciais"
-              className="flex h-[88px] w-[88px] items-center justify-center rounded-[20px] border-[3px] border-white/85 bg-gradient-to-b from-[#8a8c90] to-[#3a3b3f] font-display text-[32px] font-semibold text-white sm:h-[104px] sm:w-[104px] sm:rounded-[22px] sm:text-[38px]"
-            >
-              {initials(employee.name)}
-            </div>
-          )}
-          <span aria-hidden="true" className="absolute -bottom-1 -right-1 h-[22px] w-[22px] rounded-full border-[3px] border-[#4b4d51] bg-ok" />
-        </div>
-        <div className="relative flex min-w-0 flex-col gap-2">
-          <span className="flex flex-wrap items-center gap-2 font-display text-[11px] font-medium uppercase tracking-[0.2em] text-white/80 sm:text-[11.5px]">
-            {/* No celular a logo vai no título (a arte do canto só aparece em telas largas). */}
-            <BandCompanyLogo brand={data.brand} />
+      {/* Cabeçalho: o mesmo da ficha do RH (arte da empresa), sem botões de ação. */}
+      <ProfileBand
+        brand={data.brand}
+        photo={
+          <div className="relative shrink-0">
+            {data.hasPhoto ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src="/api/portal/perfil/foto"
+                alt="Sua foto para crachá"
+                className="h-[96px] w-[96px] rounded-[22px] border-[3px] border-white/85 object-cover sm:h-[124px] sm:w-[124px] sm:rounded-[26px]"
+              />
+            ) : (
+              <div
+                role="img"
+                aria-label="Sem foto: suas iniciais"
+                className="flex h-[96px] w-[96px] items-center justify-center rounded-[22px] border-[3px] border-white/85 bg-gradient-to-b from-[#8a8c90] to-[#3a3b3f] font-display text-[34px] font-semibold text-white sm:h-[124px] sm:w-[124px] sm:rounded-[26px] sm:text-[44px]"
+              >
+                {initials(employee.name)}
+              </div>
+            )}
+            <span aria-hidden="true" className="absolute -bottom-1 -right-1 h-[24px] w-[24px] rounded-full border-[3px] border-[#4b4d51] bg-ok" />
+          </div>
+        }
+        eyebrow={
+          <span className="font-display text-[11px] font-medium uppercase tracking-[0.2em] text-white/80 sm:text-[11.5px]">
             Colaborador{where ? ` · ${where}` : ""}
           </span>
-          <h1 className="font-display text-[26px] font-semibold uppercase leading-none tracking-[0.02em] text-white sm:text-[38px]">
+        }
+        title={
+          <h1 className="font-display text-[26px] font-semibold uppercase leading-none tracking-[0.02em] text-white sm:text-[36px]">
             {employee.name}
             <BrandDot className="ml-1 h-2.5 w-2.5 align-baseline" />
           </h1>
-          <span className="text-sm text-white/90">
-            {employee.role || "Cargo não informado"}
-            {employee.startDate && (
-              <>
-                {" · na empresa há "}
-                <strong className="text-white">{tenure(employee.startDate)}</strong>
-              </>
-            )}
-          </span>
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
+        }
+        chips={
+          <div className="flex flex-wrap gap-1.5">
             <span className="rounded-full bg-ok/20 px-2.5 py-0.5 text-xs font-bold text-[#9ff0c9]">Ativo</span>
             {(employee.contractType || companyName) && (
               <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white">
@@ -243,8 +239,19 @@ export function PortalProfile() {
               </span>
             )}
           </div>
-        </div>
-      </ProfileBand>
+        }
+        subtitle={
+          <span className="text-[13px] text-white/90">
+            {employee.role || "Cargo não informado"}
+            {employee.startDate && (
+              <>
+                {" · na empresa há "}
+                <strong className="text-white">{tenure(employee.startDate)}</strong>
+              </>
+            )}
+          </span>
+        }
+      />
 
       <nav aria-label="Seções do perfil" className="flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]">
         {tabs.map((t) => (
