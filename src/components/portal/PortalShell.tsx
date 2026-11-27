@@ -1,13 +1,14 @@
 "use client";
 
 import { BrandArt, BrandDot, CffLogo } from "../brand";
-import { IconCalendarPlus, IconClock, IconFile, IconHome, IconLogout, IconMedical } from "../icons";
+import { IconCalendarPlus, IconClock, IconFile, IconHome, IconLogout, IconMedical, IconUser } from "../icons";
 
-export type PortalView = "inicio" | "nota";
+export type PortalView = "inicio" | "nota" | "perfil";
 
 const NAV: { key: PortalView; label: string; icon: (props: { className?: string }) => React.ReactNode }[] = [
   { key: "inicio", label: "Início", icon: IconHome },
   { key: "nota", label: "Enviar nota fiscal", icon: IconFile },
+  { key: "perfil", label: "Meu perfil", icon: IconUser },
 ];
 
 /** O que vem depois no portal: aparece, mas ainda não abre. */
@@ -29,6 +30,8 @@ interface PortalShellProps {
   onLogout: () => void;
   title: string;
   subtitle?: string;
+  /** Sem a faixa padrão no computador (a tela traz a própria, como o perfil). */
+  hideBand?: boolean;
   /** Topo da tela no celular (faixa da marca ou barra de voltar). */
   mobileHeader: React.ReactNode;
   children: React.ReactNode;
@@ -38,7 +41,7 @@ interface PortalShellProps {
  * Portal no computador: menu lateral e faixa grafite no topo, como no RH.
  * No celular, só o topo próprio de cada tela e o conteúdo em coluna.
  */
-export function PortalShell({ employee, view, onNavigate, onLogout, title, subtitle, mobileHeader, children }: PortalShellProps) {
+export function PortalShell({ employee, view, onNavigate, onLogout, title, subtitle, hideBand, mobileHeader, children }: PortalShellProps) {
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
       <aside className="hidden shrink-0 flex-col gap-6 border-r border-border bg-surface px-3 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64">
@@ -81,14 +84,21 @@ export function PortalShell({ employee, view, onNavigate, onLogout, title, subti
           ))}
         </div>
 
-        <div className="mt-auto flex items-center gap-2.5 rounded-[12px] border border-border bg-surface-2 px-2.5 py-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-extrabold text-accent-strong">
-            {initials(employee.name)}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col leading-tight">
-            <span className="truncate text-[13px] font-bold text-ink">{employee.name}</span>
-            <span className="truncate text-[11.5px] text-muted">{employee.role || "Colaborador"}</span>
-          </span>
+        <div className="mt-auto flex items-center gap-1 rounded-[12px] border border-border bg-surface-2 p-1.5">
+          <button
+            type="button"
+            onClick={() => onNavigate("perfil")}
+            title="Abrir meu perfil"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[9px] p-1 text-left transition hover:bg-surface"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-extrabold text-accent-strong">
+              {initials(employee.name)}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="truncate text-[13px] font-bold text-ink">{employee.name}</span>
+              <span className="truncate text-[11.5px] text-muted">{employee.role || "Colaborador"}</span>
+            </span>
+          </button>
           <button
             type="button"
             onClick={onLogout}
@@ -106,7 +116,7 @@ export function PortalShell({ employee, view, onNavigate, onLogout, title, subti
         <main className="flex flex-1 flex-col lg:mx-auto lg:w-full lg:max-w-6xl lg:px-8 lg:py-7">
           {/* Cada tela entra em cascata curta: faixa e conteúdo. */}
           <div key={view} className="rh-stagger flex flex-1 flex-col lg:gap-6">
-            <header className="brand-band relative hidden flex-col gap-2 overflow-clip rounded-[18px] px-7 py-6 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.6)] lg:flex">
+            <header className={`brand-band relative hidden flex-col gap-2 overflow-clip rounded-[18px] px-7 py-6 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.6)] ${hideBand ? "" : "lg:flex"}`}>
               <BrandArt variant="band" className="pointer-events-none absolute right-0 top-0 h-full w-[340px] text-white/[0.12]" />
               <span className="relative font-display text-[11.5px] font-medium uppercase tracking-[0.2em] text-white/75">
                 CFF Group · Portal do colaborador

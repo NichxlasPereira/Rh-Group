@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { INVOICE_STATUS_LABEL, InvoiceStatus, ServiceInvoice, competenceLabel, formatCents } from "@/lib/invoices";
 import { formatDateBR } from "@/lib/format";
 import { formatFileSize } from "@/lib/attendance";
-import { IconChevronLeft, IconFile, IconLogout, IconPaperclip } from "../icons";
+import { IconChevronLeft, IconChevronRight, IconFile, IconLogout, IconPaperclip, IconUser } from "../icons";
 import { BrandDot } from "../brand";
 import { PortalBrand } from "./PortalBrand";
 import { PortalInvoiceForm } from "./PortalInvoiceForm";
+import { PortalProfile } from "./PortalProfile";
 import { PORTAL_SOON, PortalShell, PortalView } from "./PortalShell";
 
 interface PortalHomeProps {
@@ -49,6 +50,40 @@ export function PortalHome({ employee }: PortalHomeProps) {
   const pending = invoices?.filter((i) => i.status === "enviada").length ?? 0;
   const who = [employee.role, employee.department].filter(Boolean).join(" · ") || undefined;
 
+  // Topo no celular das telas internas: voltar e o nome da tela.
+  const backBar = (title: string) => (
+    <header className="flex items-center gap-2 px-3 pb-2 pt-5">
+      <button
+        type="button"
+        onClick={() => setView("inicio")}
+        aria-label="Voltar"
+        className="flex h-11 w-11 items-center justify-center rounded-[12px] text-ink transition hover:bg-surface"
+      >
+        <IconChevronLeft className="h-5 w-5" />
+      </button>
+      <h1 className="font-display text-[22px] font-semibold uppercase tracking-[0.04em] text-ink">
+        {title}
+        <BrandDot className="ml-1 h-[7px] w-[7px] align-baseline" />
+      </h1>
+    </header>
+  );
+
+  if (view === "perfil") {
+    return (
+      <PortalShell
+        employee={employee}
+        view={view}
+        onNavigate={setView}
+        onLogout={logout}
+        title="Meu perfil"
+        hideBand
+        mobileHeader={backBar("Meu perfil")}
+      >
+        <PortalProfile />
+      </PortalShell>
+    );
+  }
+
   if (view === "nota") {
     return (
       <PortalShell
@@ -58,22 +93,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
         onLogout={logout}
         title="Nota fiscal"
         subtitle="PDF e XML da nota do mês. O RH confere e você acompanha a situação aqui."
-        mobileHeader={
-          <header className="flex items-center gap-2 px-3 pb-2 pt-5">
-            <button
-              type="button"
-              onClick={() => setView("inicio")}
-              aria-label="Voltar"
-              className="flex h-11 w-11 items-center justify-center rounded-[12px] text-ink transition hover:bg-surface"
-            >
-              <IconChevronLeft className="h-5 w-5" />
-            </button>
-            <h1 className="font-display text-[22px] font-semibold uppercase tracking-[0.04em] text-ink">
-              Nota fiscal
-              <BrandDot className="ml-1 h-[7px] w-[7px] align-baseline" />
-            </h1>
-          </header>
-        }
+        mobileHeader={backBar("Nota fiscal")}
       >
         <PortalInvoiceForm
           onCancel={() => setView("inicio")}
@@ -124,6 +144,20 @@ export function PortalHome({ employee }: PortalHomeProps) {
                 {employee.contractType === "PJ" ? "PDF e XML da nota do mês" : "Para quem presta serviço como PJ"}
               </span>
             </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("perfil")}
+            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
+              <IconUser className="h-5 w-5" />
+            </span>
+            <span className="flex flex-1 flex-col gap-0.5 leading-tight">
+              <span className="text-[15px] font-bold text-ink">Meu perfil</span>
+              <span className="text-xs text-muted">Sua ficha, folgas, contrato e documentos</span>
+            </span>
+            <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
           </button>
           {PORTAL_SOON.map((s) => (
             <div
