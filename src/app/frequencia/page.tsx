@@ -8,29 +8,51 @@ import {
   IconCake,
   IconCalendarPlus,
   IconCalendarX,
+  IconArrowDownTray,
   IconArrowUpTray,
+  IconBriefcase,
+  IconCamera,
   IconChart,
   IconFile,
   IconKey,
+  IconCalendar,
+  IconLayoutDashboard,
+  IconMegaphone,
+  IconBell,
+  IconSparkles,
   IconPlus,
   IconSearch,
+  IconUserMinus,
+  IconFunnel,
   IconUserPlus,
   IconUsers,
 } from "@/components/icons";
-import { RhShell, RhSection } from "@/components/attendance/RhShell";
+import { RhShell, RhSection, ShellSetting } from "@/components/attendance/RhShell";
+import { StartKitSettingsModal } from "@/components/admission/StartKitSettingsModal";
+import { SelecaoPanel } from "@/components/selecao/SelecaoPanel";
 import { AttendanceStats } from "@/components/attendance/AttendanceStats";
+import { MuralPanel, muralTasks } from "@/components/attendance/MuralPanel";
+import { CalendarPanel } from "@/components/attendance/CalendarPanel";
+import type { CalendarEventInfo } from "@/lib/calendar";
+import { ProvidersPanel } from "@/components/providers/ProvidersPanel";
+import { Provider, needsAttention } from "@/lib/providers";
 import { ALL_MONTHS, AttendanceFilters, AttendanceTabKey, TeamView } from "@/components/attendance/AttendanceFilters";
 import { OccurrencesTable } from "@/components/attendance/OccurrencesTable";
 import { EmployeesTable } from "@/components/attendance/EmployeesTable";
+import { SectorOption, SectorSlide, SectorSlider } from "@/components/attendance/SectorSlider";
 import { OrgChart } from "@/components/attendance/OrgChart";
 import { BirthdaysPanel } from "@/components/attendance/BirthdaysPanel";
 import { AreasModal } from "@/components/attendance/AreasModal";
 import { CompanyBrandModal } from "@/components/attendance/CompanyBrandModal";
 import { EmployeeImportModal } from "@/components/attendance/EmployeeImportModal";
+import { PhotoImportModal } from "@/components/attendance/PhotoImportModal";
 import { AttendanceReports } from "@/components/attendance/AttendanceReports";
 import { EmployeeModal, EmployeeFormValues } from "@/components/attendance/EmployeeModal";
 import { AttachmentChanges, OccurrenceModal, OccurrenceFormValues } from "@/components/attendance/OccurrenceModal";
 import { ConfirmDeleteModal } from "@/components/attendance/ConfirmDeleteModal";
+import { OffboardingModal } from "@/components/attendance/OffboardingModal";
+import { OffboardingPanel } from "@/components/attendance/OffboardingPanel";
+import type { ExitKitView } from "@/lib/startKit";
 import {
   CompanyArea,
   Employee,
@@ -78,8 +100,18 @@ interface SessionUser {
 }
 
 const SECTION_COPY: Record<AttendanceTabKey, { title: string; description: string }> = {
+  // O Mural troca título e descrição pela saudação (ver muralCopy).
+  mural: { title: "Mural", description: "O que precisa de você hoje, a agenda da semana e os recados do RH." },
+  calendario: {
+    title: "Calendário",
+    description: "Feriados, recessos, comemorações, campanhas e treinamentos, com os aniversários e o tempo de casa da equipe.",
+  },
   ocorrencias: { title: "Ocorrências", description: "Faltas, atestados e folgas da equipe, com anexos e saldo de folgas." },
   colaboradores: { title: "Colaboradores", description: "Cadastro da equipe: setores, cargos e saldo de folgas de cada pessoa." },
+  prestadores: {
+    title: "Prestadores",
+    description: "PJs com contrato temporário: cadastro, vencimento do contrato e documentos.",
+  },
   aniversariantes: {
     title: "Aniversariantes",
     description: "Quem faz aniversário em cada mês: só o dia e o mês, sem ano nem idade.",
@@ -93,8 +125,34 @@ const SECTION_COPY: Record<AttendanceTabKey, { title: string; description: strin
     title: "Notas fiscais",
     description: "Notas de serviço que os colaboradores PJ enviam pelo portal do colaborador.",
   },
+  selecao: {
+    title: "Processos seletivos",
+    description: "Quadro dos candidatos por fase, funil de cada vaga, devolutivas e banco de talentos.",
+  },
+  offboarding: {
+    title: "Offboarding",
+    description: "Desligamentos: pedidos de desativação de acessos e devolução de equipamentos enviados no Slack.",
+  },
   acessos: { title: "Acessos", description: "Quem pode entrar no RHGroup e os pedidos de cadastro aguardando aprovação." },
 };
+
+/** Saudação do Mural: "Bom dia, Ana" e o dia com as pendências. */
+function muralCopy(name: string | null, pending: number, loading: boolean) {
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+  const first = name?.trim().split(/\s+/)[0];
+  const day = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(now);
+  const summary = loading
+    ? ""
+    : pending === 0
+      ? " · tudo em dia"
+      : ` · ${pending} ${pending === 1 ? "pendência aguardando" : "pendências aguardando"} você`;
+  return {
+    title: first ? `${greeting}, ${first}` : greeting,
+    description: `${day.charAt(0).toUpperCase()}${day.slice(1)}${summary}`,
+  };
+}
 
 /** Sessão da frequência expirou (12h): volta para a tela de senha. */
 function sessionExpired(res: Response): boolean {
@@ -119,7 +177,7 @@ export default function FrequenciaPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [occurrences, setOccurrences] = useState<Occurrence[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<AttendanceTabKey>("ocorrencias");
+  const [tab, setTab] = useState<AttendanceTabKey>("mural");
   const [me, setMe] = useState<SessionUser | null>(null);
   const [changingPassword, setChangingPassword] = useState(false);
 
@@ -141,6 +199,7 @@ export default function FrequenciaPage() {
   const [areasCompany, setAreasCompany] = useState<ContractingCompanyInfo | null>(null);
   const [brandCompany, setBrandCompany] = useState<ContractingCompanyInfo | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [birthdays, setBirthdays] = useState<Birthday[]>([]);
   const [invoices, setInvoices] = useState<ServiceInvoiceRow[] | null>(null);
 
@@ -153,6 +212,54 @@ export default function FrequenciaPage() {
   const [companies, setCompanies] = useState<ContractingCompanyInfo[]>([]);
   const [admissionSearch, setAdmissionSearch] = useState("");
   const [createSignal, setCreateSignal] = useState(0);
+  // Prestadores: botões do cabeçalho e o número da aba (contratos vencendo ou vencidos).
+  const [providerCreateSignal, setProviderCreateSignal] = useState(0);
+  const [providerImportSignal, setProviderImportSignal] = useState(0);
+  const [providersAttention, setProvidersAttention] = useState(0);
+  // Lista de prestadores para o Mural (contratos vencendo na agenda e nas pendências).
+  const [providers, setProviders] = useState<Provider[] | null>(null);
+  const [noticeSignal, setNoticeSignal] = useState(0);
+  // Calendário do RH: eventos cadastrados (o Mural também mostra na agenda).
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEventInfo[] | null>(null);
+  const [eventSignal, setEventSignal] = useState(0);
+  const [suggestSignal, setSuggestSignal] = useState(0);
+  const [calendarSlackSignal, setCalendarSlackSignal] = useState(0);
+  const fetchCalendarEvents = useCallback(async () => {
+    const res = await fetch("/api/frequencia/calendario");
+    if (sessionExpired(res) || !res.ok) return;
+    setCalendarEvents(await res.json());
+  }, []);
+  useEffect(() => {
+    void fetchCalendarEvents();
+  }, [fetchCalendarEvents]);
+  // Offboarding: desligamentos com os pedidos de saída; o número da aba são os que têm pendência.
+  const [offboardings, setOffboardings] = useState<ExitKitView[] | null>(null);
+  const [offboardSearch, setOffboardSearch] = useState("");
+  const [offboardPickSignal, setOffboardPickSignal] = useState(0);
+  // Processos seletivos: botões do cabeçalho e devolutivas atrasadas (número no menu).
+  const [jobSignal, setJobSignal] = useState(0);
+  const [candidateSignal, setCandidateSignal] = useState(0);
+  const [selecaoImportSignal, setSelecaoImportSignal] = useState(0);
+  const [selecaoAttention, setSelecaoAttention] = useState(0);
+  const fetchOffboardings = useCallback(async () => {
+    const res = await fetch("/api/offboardings");
+    if (sessionExpired(res) || !res.ok) return;
+    setOffboardings(await res.json());
+  }, []);
+  useEffect(() => {
+    void fetchOffboardings();
+  }, [fetchOffboardings]);
+  const offboardingsPending = useMemo(() => (offboardings ?? []).filter((k) => k.tasks.some((t) => !t.doneAt)).length, [offboardings]);
+  // O número da aba aparece antes de abrir Prestadores.
+  useEffect(() => {
+    fetch("/api/prestadores")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: Provider[]) => {
+        setProviders(list);
+        setProvidersAttention(list.filter((p) => needsAttention(p)).length);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const fetchEmployees = useCallback(async () => {
     const res = await fetch("/api/employees");
@@ -244,44 +351,38 @@ export default function FrequenciaPage() {
 
   const sections = useMemo<RhSection<AttendanceTabKey>[]>(() => {
     const list: RhSection<AttendanceTabKey>[] = [
+      { key: "mural", label: "Mural", icon: IconLayoutDashboard },
+      { key: "calendario", label: "Calendário", icon: IconCalendar },
       { key: "ocorrencias", label: "Ocorrências", icon: IconCalendarX },
       { key: "colaboradores", label: "Colaboradores", icon: IconUsers },
+      { key: "prestadores", label: "Prestadores", icon: IconBriefcase, badge: providersAttention },
       { key: "aniversariantes", label: "Aniversariantes", icon: IconCake, badge: birthdaysToday },
+      { key: "selecao", label: "Seleção", icon: IconFunnel, badge: selecaoAttention },
       { key: "admissoes", label: "Onboarding", icon: IconUserPlus, badge: onboardingSummary?.toReview },
+      { key: "offboarding", label: "Offboarding", icon: IconUserMinus, badge: offboardingsPending },
       { key: "notas", label: "Notas fiscais", icon: IconFile, badge: invoicesToReview },
       { key: "relatorios", label: "Relatórios", icon: IconChart },
     ];
-    if (me?.role === "admin") list.push({ key: "acessos", label: "Acessos", icon: IconKey, badge: me.pendingRequests });
     return list;
-  }, [me, onboardingSummary, birthdaysToday, invoicesToReview]);
+  }, [onboardingSummary, birthdaysToday, invoicesToReview, providersAttention, offboardingsPending, selecaoAttention]);
 
-  const recentOccurrences = useMemo(
+  // Configurações (administradores), no menu da conta: Acessos e os kits do Slack
+  // (onboarding: kit de boas-vindas; offboarding: pedidos de desligamento).
+  const [kitList, setKitList] = useState<"inicio" | "saida" | null>(null);
+  const settings = useMemo<ShellSetting[]>(
     () =>
-      [...occurrences]
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .slice(0, 4)
-        .map((o) => ({
-          id: o.id,
-          type: OCCURRENCE_LABEL[o.type],
-          who: o.employeeName,
-          note: [
-            o.employeeDepartment,
-            o.type === "folga"
-              ? o.approvedBy
-                ? `concedida por ${o.approvedBy}`
-                : null
-              : o.type === "horas"
-                ? `${o.startTime}–${o.endTime}`
-                : o.justified
-                  ? "justificada"
-                  : "sem justificativa",
+      me?.role === "admin"
+        ? [
+            { key: "acessos", label: "Acessos", icon: IconKey, badge: me.pendingRequests, onClick: () => changeTab("acessos") },
+            { key: "kit-inicio", label: "Onboarding", icon: IconUserPlus, onClick: () => setKitList("inicio") },
+            { key: "kit-saida", label: "Offboarding", icon: IconUserMinus, onClick: () => setKitList("saida") },
           ]
-            .filter(Boolean)
-            .join(" · "),
-          when: formatDateBR(o.date).slice(0, 5),
-        })),
-    [occurrences]
+        : [],
+    // changeTab só usa setters e a seção atual (para rolar ao topo); não precisa recriar a lista.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [me]
   );
+
 
   const months = useMemo(() => availableMonths(occurrences), [occurrences]);
   const allPeriod = month === ALL_MONTHS;
@@ -304,6 +405,12 @@ export default function FrequenciaPage() {
     }
     return map;
   }, [companies, areas]);
+
+  // Prestadores: nomes das áreas de cada empresa (o cadastro guarda o nome).
+  const providerAreas = useMemo(
+    () => new Map([...areasBySector].map(([sector, list]) => [sector, list.map((a) => a.name)])),
+    [areasBySector]
+  );
 
   const areaNameById = useMemo(() => new Map(areas.map((a) => [a.id, a.name])), [areas]);
 
@@ -360,6 +467,28 @@ export default function FrequenciaPage() {
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }, [employees, showInactive, department, search]);
 
+  // Aba Colaboradores: faixa de setores com quantas pessoas cada um tem (com a busca e
+  // "mostrar inativos" aplicados, sem o próprio filtro de setor).
+  const sectorOptions = useMemo<SectorOption[]>(() => {
+    const term = search.trim().toLowerCase();
+    const visible = employees.filter(
+      (e) =>
+        (showInactive || e.active) &&
+        (!term || e.name.toLowerCase().includes(term) || (e.role ?? "").toLowerCase().includes(term))
+    );
+    const counts = new Map<string, number>();
+    for (const e of visible) if (e.department) counts.set(e.department, (counts.get(e.department) ?? 0) + 1);
+    const names = [...new Set([...departments, ...counts.keys()])].filter((d) => (counts.get(d) ?? 0) > 0 || d === department);
+    names.sort((a, b) => a.localeCompare(b, "pt-BR"));
+    return [{ key: "", label: "Todos", count: visible.length }, ...names.map((d) => ({ key: d, label: d, count: counts.get(d) ?? 0 }))];
+  }, [employees, departments, department, showInactive, search]);
+  const sectorIndex = Math.max(0, sectorOptions.findIndex((o) => o.key === department));
+  const slideSector = (node: React.ReactNode) => (
+    <SectorSlide index={sectorIndex} count={sectorOptions.length} onSwipe={(i) => setDepartment(sectorOptions[i].key)}>
+      {node}
+    </SectorSlide>
+  );
+
   const reportOccurrences = useMemo(
     () => (department ? occurrences.filter((o) => o.employeeDepartment === department) : occurrences),
     [occurrences, department]
@@ -402,6 +531,7 @@ export default function FrequenciaPage() {
             contractEnd: values.contractEnd || null,
             areaId: values.areaId || null,
             areaLead: values.areaLead,
+            managerId: values.managerId || null,
           }),
         },
         "Não foi possível salvar o colaborador."
@@ -571,6 +701,8 @@ export default function FrequenciaPage() {
 
   // Cada aba começa com a busca e o filtro de setor limpos.
   function changeTab(next: AttendanceTabKey) {
+    // A seção nova começa do alto (sem herdar a rolagem da anterior).
+    if (next !== tab) window.scrollTo({ top: 0 });
     setTab(next);
     setProfileId(null);
     setSearch("");
@@ -579,7 +711,20 @@ export default function FrequenciaPage() {
 
   // A ficha abre por cima da aba Colaboradores ou Aniversariantes; "Voltar" retorna a ela.
   const showingProfile = !!profileId && (tab === "colaboradores" || tab === "aniversariantes");
-  const copy = SECTION_COPY[tab];
+  // Mural: pendências (mesma conta do painel) para a saudação do cabeçalho.
+  const muralPending = useMemo(
+    () =>
+      muralTasks({
+        employees,
+        admissions,
+        offboardings,
+        providers,
+        isAdmin: me?.role === "admin",
+        pendingAccess: me?.pendingRequests ?? 0,
+      }).reduce((n, t) => n + t.count, 0),
+    [employees, admissions, offboardings, providers, me]
+  );
+  const copy = tab === "mural" ? muralCopy(me?.name ?? null, muralPending, loading) : SECTION_COPY[tab];
   const actions =
     tab === "admissoes" ? (
       <>
@@ -599,7 +744,81 @@ export default function FrequenciaPage() {
           Novo onboarding
         </Button>
       </>
-    ) : tab === "acessos" || tab === "notas" ? null : (
+    ) : tab === "offboarding" ? (
+      <>
+        <label className="flex h-10 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-muted focus-within:border-accent">
+          <IconSearch className="h-4 w-4 shrink-0" />
+          <input
+            type="search"
+            value={offboardSearch}
+            onChange={(e) => setOffboardSearch(e.target.value)}
+            placeholder="Buscar colaborador ou empresa"
+            aria-label="Buscar offboarding"
+            className="w-56 bg-transparent text-[13px] text-ink placeholder:text-muted focus:outline-none"
+          />
+        </label>
+        <Button onClick={() => setOffboardPickSignal((n) => n + 1)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+          <IconUserMinus className="h-4 w-4" />
+          Desligar colaborador
+        </Button>
+      </>
+    ) : tab === "selecao" ? (
+      <>
+        <Button variant="ghost" onClick={() => setSelecaoImportSignal((n) => n + 1)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+          <IconArrowUpTray className="h-4 w-4" />
+          Importar planilha
+        </Button>
+        <Button variant="ghost" onClick={() => setCandidateSignal((n) => n + 1)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+          <IconUserPlus className="h-4 w-4" />
+          Novo candidato
+        </Button>
+        <Button onClick={() => setJobSignal((n) => n + 1)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+          <IconPlus className="h-4 w-4" />
+          Nova vaga
+        </Button>
+      </>
+    ) : tab === "acessos" || tab === "notas" ? null : tab === "calendario" ? (
+      <>
+        {me?.role === "admin" && (
+          <Button
+            variant="ghost"
+            onClick={() => setCalendarSlackSignal((n) => n + 1)}
+            className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]"
+          >
+            <IconBell className="h-4 w-4" />
+            Avisos no Slack
+          </Button>
+        )}
+        <Button variant="ghost" onClick={() => setSuggestSignal((n) => n + 1)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+          <IconSparkles className="h-4 w-4" />
+          Sugestões
+        </Button>
+        <Button onClick={() => setEventSignal((n) => n + 1)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+          <IconPlus className="h-4 w-4" />
+          Novo evento
+        </Button>
+      </>
+    ) : tab === "mural" ? (
+      <Button onClick={() => setNoticeSignal((n) => n + 1)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+        <IconMegaphone className="h-4 w-4" />
+        Publicar recado
+      </Button>
+    ) : tab === "prestadores" ? (
+      <>
+        <Button
+          variant="ghost"
+          onClick={() => setProviderImportSignal((n) => n + 1)}
+          className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]"
+        >
+          <IconArrowUpTray className="h-4 w-4" />
+          Importar planilha
+        </Button>
+        <Button onClick={() => setProviderCreateSignal((n) => n + 1)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+          <IconPlus className="h-4 w-4" />
+          Novo prestador
+        </Button>
+      </>
+    ) : (
       <>
         {tab === "colaboradores" && me?.role === "admin" && (
           <Button variant="ghost" onClick={() => setImportOpen(true)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
@@ -607,13 +826,25 @@ export default function FrequenciaPage() {
             Importar planilha
           </Button>
         )}
-        {/* Em destaque (branco), menos em Ocorrências, onde o destaque é registrar ocorrência. */}
-        {tab !== "aniversariantes" && (
-          <Button
-            variant={tab === "ocorrencias" ? "ghost" : "primary"}
-            onClick={openNewEmployee}
-            className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]"
+        {tab === "colaboradores" && (
+          <Button variant="ghost" onClick={() => setPhotosOpen(true)} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+            <IconCamera className="h-4 w-4" />
+            Enviar fotos
+          </Button>
+        )}
+        {tab === "relatorios" && (
+          <a
+            href={`/api/frequencia/relatorios/resumo?mes=${reportMonth}`}
+            download
+            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border-strong px-4 text-[13px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-bg"
           >
+            <IconArrowDownTray className="h-4 w-4" />
+            Baixar PDF do mês
+          </a>
+        )}
+        {/* Cadastrar colaborador só na própria aba Colaboradores. */}
+        {tab === "colaboradores" && (
+          <Button onClick={openNewEmployee} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
             <IconPlus className="h-4 w-4" />
             Novo colaborador
           </Button>
@@ -636,13 +867,15 @@ export default function FrequenciaPage() {
         user={me}
         onChangePassword={() => setChangingPassword(true)}
         onLogout={logout}
+        settings={settings}
         title={copy.title}
         description={copy.description}
         actions={actions}
         hideHeader={showingProfile}
         busy={loading}
       >
-        {!showingProfile && tab !== "aniversariantes" && tab !== "notas" && (
+        {/* Indicadores de frequência: só onde fazem parte do assunto (ocorrências, equipe, relatórios). */}
+        {!showingProfile && (tab === "ocorrencias" || tab === "colaboradores" || tab === "relatorios") && (
           <AttendanceStats
             activeEmployees={employees.filter((e) => e.active && (!department || e.department === department)).length}
             totals={totals}
@@ -675,18 +908,87 @@ export default function FrequenciaPage() {
           />
         ) : tab === "notas" ? (
           <InvoicesPanel invoices={invoices} onChanged={fetchInvoices} />
+        ) : tab === "calendario" ? (
+          <CalendarPanel
+            events={calendarEvents}
+            employees={employees}
+            birthdays={birthdays}
+            offboardings={offboardings}
+            departments={departments}
+            createSignal={eventSignal}
+            suggestSignal={suggestSignal}
+            slackSignal={calendarSlackSignal}
+            onChanged={fetchCalendarEvents}
+            onOpenEmployee={(employeeId) => {
+              changeTab("colaboradores");
+              setProfileId(employeeId);
+            }}
+          />
+        ) : tab === "mural" ? (
+          <MuralPanel
+            loading={loading}
+            events={calendarEvents}
+            employees={employees}
+            occurrences={occurrences}
+            admissions={admissions}
+            birthdays={birthdays}
+            offboardings={offboardings}
+            providers={providers}
+            isAdmin={me?.role === "admin"}
+            pendingAccess={me?.pendingRequests ?? 0}
+            publishSignal={noticeSignal}
+            onNavigate={changeTab}
+            onOpenEmployee={(employeeId, from) => {
+              changeTab(from === "aniversariantes" ? "aniversariantes" : "colaboradores");
+              setProfileId(employeeId);
+            }}
+          />
         ) : tab === "acessos" && me?.role === "admin" ? (
           <AccessPanel currentUserId={me.id} onChanged={fetchMe} />
+        ) : tab === "prestadores" ? (
+          <ProvidersPanel
+            departments={departments}
+            areasBySector={providerAreas}
+            isAdmin={me?.role === "admin"}
+            createSignal={providerCreateSignal}
+            importSignal={providerImportSignal}
+            onAttentionChange={setProvidersAttention}
+            initialProviders={providers}
+          />
+        ) : tab === "selecao" ? (
+          <SelecaoPanel
+            departments={departments}
+            newJobSignal={jobSignal}
+            newCandidateSignal={candidateSignal}
+            importSignal={selecaoImportSignal}
+            onAttentionChange={setSelecaoAttention}
+          />
+        ) : tab === "offboarding" ? (
+          <OffboardingPanel
+            kits={offboardings}
+            employees={employees}
+            search={offboardSearch}
+            pickSignal={offboardPickSignal}
+            onReload={fetchOffboardings}
+            onDeactivate={setTogglingEmployee}
+            onOpenEmployee={(employeeId) => {
+              changeTab("colaboradores");
+              setProfileId(employeeId);
+            }}
+          />
         ) : tab === "admissoes" ? (
           <AdmissionsPanel
             departments={departments}
             isAdmin={me?.role === "admin"}
             onEmployeesChanged={fetchEmployees}
+            onOpenEmployee={(employeeId) => {
+              changeTab("colaboradores");
+              setProfileId(employeeId);
+            }}
             search={admissionSearch}
             createSignal={createSignal}
             onAdmissionsChange={setAdmissions}
-            recentOccurrences={recentOccurrences}
-            onSeeOccurrences={() => changeTab("ocorrencias")}
+            initialAdmissions={admissions}
           />
         ) : (
           <div className="flex flex-col gap-4">
@@ -710,9 +1012,13 @@ export default function FrequenciaPage() {
               exportDisabled={filteredOccurrences.length === 0}
             />
 
+            {tab === "colaboradores" && !loading && (
+              <SectorSlider options={sectorOptions} value={department} onChange={setDepartment} />
+            )}
+
             <div className="min-w-0">
               {loading ? (
-                <div className="rounded-[14px] border border-border bg-surface">
+                <div className="rounded-[14px] neon-cinza border bg-surface">
                   <SkeletonRows />
                 </div>
               ) : tab === "ocorrencias" ? (
@@ -727,7 +1033,7 @@ export default function FrequenciaPage() {
                   onDelete={setDeletingOccurrence}
                 />
               ) : tab === "colaboradores" && teamView === "organograma" ? (
-                <OrgChart
+                slideSector(<OrgChart
                   employees={filteredEmployees}
                   companies={companies}
                   areas={areas}
@@ -737,7 +1043,22 @@ export default function FrequenciaPage() {
                   onOpen={(e) => setProfileId(e.id)}
                   onManageAreas={setAreasCompany}
                   onBrand={setBrandCompany}
-                />
+                  onSetHidden={async (company, hidden) => {
+                    try {
+                      const res = await fetch(`/api/frequencia/companies/${company.id}/organograma`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ hidden }),
+                      });
+                      const data = await res.json().catch(() => ({}));
+                      if (!res.ok) throw new Error(data.error || "Não foi possível salvar.");
+                      setCompanies((list) => list.map((c) => (c.id === data.id ? data : c)));
+                      toast.success(hidden ? `${sectorName(company)} saiu do organograma.` : `${sectorName(company)} voltou ao organograma.`);
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : "Erro inesperado.");
+                    }
+                  }}
+                />)
               ) : tab === "aniversariantes" ? (
                 <BirthdaysPanel
                   employees={filteredEmployees}
@@ -747,8 +1068,11 @@ export default function FrequenciaPage() {
                   onOpen={(e) => setProfileId(e.id)}
                 />
               ) : tab === "colaboradores" ? (
-                <EmployeesTable
+                slideSector(<EmployeesTable
                   employees={filteredEmployees}
+                  groupBySector={!department}
+                  hideSector={!!department}
+                  onSelectSector={setDepartment}
                   hasAny={employees.length > 0}
                   summaries={summaryByEmployeeId}
                   folgaRemaining={folgaRemaining}
@@ -760,9 +1084,18 @@ export default function FrequenciaPage() {
                   }}
                   onDelete={setDeletingEmployee}
                   onOpen={(e) => setProfileId(e.id)}
-                />
+                />)
               ) : (
-                <AttendanceReports occurrences={reportOccurrences} month={reportMonth} months={months} />
+                <AttendanceReports
+                  occurrences={reportOccurrences}
+                  month={reportMonth}
+                  months={months}
+                  onOpenOccurrence={(o) => {
+                    setEditingOccurrence(o);
+                    setOccurrencePreselect(null);
+                    setOccurrenceModalOpen(true);
+                  }}
+                />
               )}
             </div>
           </div>
@@ -770,6 +1103,17 @@ export default function FrequenciaPage() {
       </RhShell>
 
       <ChangeOwnPasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
+      {me?.role === "admin" && (
+        <StartKitSettingsModal
+          open={kitList !== null}
+          list={kitList ?? "inicio"}
+          departments={departments}
+          onClose={() => {
+            setKitList(null);
+            void fetchOffboardings();
+          }}
+        />
+      )}
 
       <EmployeeModal
         open={employeeModalOpen}
@@ -778,6 +1122,16 @@ export default function FrequenciaPage() {
         employee={editingEmployee}
         existingDepartments={departments}
         areasBySector={areasBySector}
+        employees={employees}
+      />
+
+      <PhotoImportModal
+        open={photosOpen}
+        onClose={() => setPhotosOpen(false)}
+        employees={employees}
+        onImported={async () => {
+          await Promise.all([fetchEmployees(), fetchBirthdays()]);
+        }}
       />
 
       <EmployeeImportModal
@@ -818,8 +1172,20 @@ export default function FrequenciaPage() {
         preselectedEmployee={occurrencePreselect}
       />
 
+      {/* Desligar: último dia e offboarding no Slack. Reativar: só a confirmação. */}
+      <OffboardingModal
+        employee={togglingEmployee?.active ? togglingEmployee : null}
+        onClose={() => setTogglingEmployee(null)}
+        onDone={async (emp, kit) => {
+          await Promise.all([fetchEmployees(), fetchOffboardings()]);
+          setTogglingEmployee(null);
+          if (kit?.slackError) toast.error(`${emp.name} foi desligado(a), mas: ${kit.slackError}`, { duration: 9000 });
+          else if (kit && kit.sentCount > 0) toast.success(`${emp.name} foi desligado(a). Offboarding enviado no Slack.`);
+          else toast.success(`${emp.name} foi desligado(a). O histórico continua na ficha.`);
+        }}
+      />
       <ConfirmDeleteModal
-        open={!!togglingEmployee}
+        open={!!togglingEmployee && !togglingEmployee.active}
         title={togglingEmployee?.active ? "Desligar colaborador" : "Reativar colaborador"}
         confirmLabel={togglingEmployee?.active ? "Desligar" : "Reativar"}
         message={

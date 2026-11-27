@@ -18,8 +18,16 @@ export function proxy(request: NextRequest) {
 
 function isAdmissionPortal(p: string): boolean {
   // Também o link de exportação lido pela planilha do RH (=IMPORTDATA), que
-  // vem dos servidores do Google, sem senha: o token na URL é a chave.
-  return p.startsWith("/admissao/") || p.startsWith("/api/admissao/") || p.startsWith("/api/planilha/");
+  // vem dos servidores do Google, sem senha: o token na URL é a chave. E a
+  // cópia no computador do RH, que entra com a chave no cabeçalho.
+  return (
+    p.startsWith("/admissao/") ||
+    p.startsWith("/api/admissao/") ||
+    p.startsWith("/api/planilha/") ||
+    p.startsWith("/api/copia-local/") ||
+    // Botões das mensagens do Slack: valem só com a assinatura do app.
+    p.startsWith("/api/slack/")
+  );
 }
 
 function isEmployeePortal(p: string): boolean {
@@ -55,7 +63,8 @@ function isFrequenciaPath(p: string): boolean {
     under("/api/admissions") ||
     under("/api/admission-files") ||
     under("/api/employee-documents") ||
-    under("/api/notas")
+    under("/api/notas") ||
+    under("/api/prestadores")
   );
 }
 

@@ -7,7 +7,9 @@ import { todayInputValue } from "@/lib/format";
 import { Birthday, isBirthdayOn } from "@/lib/birthdays";
 import { inkOn } from "@/lib/brandColors";
 import { CffLogo } from "../brand";
-import { IconCake, IconEdit, IconUsers } from "../icons";
+import { Button } from "../Button";
+import { Modal } from "../Modal";
+import { IconCake, IconEdit, IconEyeOff, IconUsers } from "../icons";
 import { brandStripe, companyLogoUrl } from "./CompanyBrandModal";
 import { EmptyState } from "./formControls";
 
@@ -27,13 +29,40 @@ interface OrgChartProps {
   onManageAreas: (company: ContractingCompanyInfo) => void;
   /** Abre o logo e as cores da empresa. */
   onBrand: (company: ContractingCompanyInfo) => void;
+  /** Tira a empresa do organograma ou volta a mostrar. */
+  onSetHidden: (company: ContractingCompanyInfo, hidden: boolean) => Promise<void>;
 }
 
-interface AreaGroup {
-  key: string;
-  name: string;
-  leads: Employee[];
-  team: Employee[];
+/**
+ * Monta a hierarquia da empresa: cada pessoa fica abaixo do gestor direto (se ele
+ * é da mesma empresa); quem não tem gestor fica abaixo do responsável da sua área.
+ */
+function buildTree(people: Employee[]): { roots: Employee[]; kids: Map<string, Employee[]> } {
+  const ids = new Set(people.map((e) => e.id));
+  const leadOf = new Map<string, string>();
+  for (const e of people) if (e.areaLead && e.areaId && !leadOf.has(e.areaId)) leadOf.set(e.areaId, e.id);
+  const parent = new Map<string, string>();
+  for (const e of people) {
+    if (e.managerId && e.managerId !== e.id && ids.has(e.managerId)) parent.set(e.id, e.managerId);
+    else if (!e.managerId && !e.areaLead && e.areaId && leadOf.has(e.areaId)) parent.set(e.id, leadOf.get(e.areaId)!);
+  }
+  // Dado antigo em ciclo (A → B → A): a pessoa sobe para o topo em vez de sumir.
+  for (const e of people) {
+    const seen = new Set([e.id]);
+    for (let up = parent.get(e.id); up; up = parent.get(up)) {
+      if (seen.has(up)) {
+        parent.delete(e.id);
+        break;
+      }
+      seen.add(up);
+    }
+  }
+  const kids = new Map<string, Employee[]>();
+  for (const e of people) {
+    const up = parent.get(e.id);
+    if (up) kids.set(up, [...(kids.get(up) ?? []), e]);
+  }
+  return { roots: people.filter((e) => !parent.has(e.id)), kids };
 }
 
 function initials(name: string): string {
@@ -84,8 +113,11 @@ export function OrgChart({
   onOpen,
   onManageAreas,
   onBrand,
+  onSetHidden,
 }: OrgChartProps) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [hiding, setHiding] = useState<ContractingCompanyInfo | null>(null);
+  const [busy, setBusy] = useState(false);
   // Largura disponível para os cartões das empresas (muda com a janela).
   const [rowWidth, setRowWidth] = useState(0);
   const measureRow = useCallback((el: HTMLDivElement | null) => {
@@ -96,7 +128,15 @@ export function OrgChart({
   }, []);
 
   const companyBySector = new Map<string, ContractingCompanyInfo>();
-  for (const c of companies) if (c.cnpj && !companyBySector.has(sectorName(c))) companyBySector.set(sectorName(c), c);
+  for (const c of companies) {
+    if (c.cnpj && !c.hiddenInOrgChart && !companyBySector.has(sectorName(c))) companyBySector.set(sectorName(c), c);
+  }
+  // Fora do organograma: a empresa e as pessoas dela não aparecem (nem em "Sem setor").
+  const hiddenCompanies = companies
+    .filter((c) => c.cnpj && c.hiddenInOrgChart && !companyBySector.has(sectorName(c)))
+    .sort((a, b) => sectorName(a).localeCompare(sectorName(b), "pt-BR"));
+  const hiddenSectors = new Set(hiddenCompanies.map(sectorName));
+  employees = employees.filter((e) => !(e.department && hiddenSectors.has(e.department)));
 
   const bySector = new Map<string, Employee[]>();
   for (const sector of [...companyBySector.keys()].sort((a, b) => a.localeCompare(b, "pt-BR"))) bySector.set(sector, []);
@@ -126,29 +166,90 @@ export function OrgChart({
 
   const openBrand = open?.company?.brandColor ?? null;
   const openLogo = open?.company ? companyLogoUrl(open.company) : null;
+  const tree = open ? buildTree([...open.people].sort(byName)) : null;
+  const treeCtx: NodeCtx = {
+    kids: tree?.kids ?? new Map(),
+    status: todayStatus,
+    birthdayToday,
+    brand: openBrand,
+    nameById: new Map(employees.map((e) => [e.id, e.name])),
+    areaNameById: new Map(areas.map((a) => [a.id, a.name])),
+    topIds: new Set(tree?.roots.map((e) => e.id)),
+    onOpen,
+  };
 
-  let groups: AreaGroup[] = [];
-  if (open) {
-    const companyAreas = open.company ? areas.filter((a) => a.companyId === open.company!.id) : [];
-    groups = companyAreas
-      .map((a) => {
-        const people = open.people.filter((e) => e.areaId === a.id).sort(byName);
-        return { key: a.id, name: a.name, leads: people.filter((e) => e.areaLead), team: people.filter((e) => !e.areaLead) };
-      })
-      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-    const known = new Set(companyAreas.map((a) => a.id));
-    const loose = open.people.filter((e) => !e.areaId || !known.has(e.areaId)).sort(byName);
-    if (loose.length > 0) groups.push({ key: "sem-area", name: "Sem área", leads: [], team: loose });
+  async function setHidden(company: ContractingCompanyInfo, hidden: boolean) {
+    setBusy(true);
+    try {
+      await onSetHidden(company, hidden);
+      if (hidden) {
+        setHiding(null);
+        setSelected(null);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
+
+  // Empresas fora do organograma, com "mostrar" para voltar.
+  const hiddenList = hiddenCompanies.length > 0 && (
+    <div className="flex flex-wrap items-center gap-2 rounded-[14px] border border-dashed border-border-strong px-4 py-3 text-xs text-muted">
+      <span className="font-semibold">Fora do organograma:</span>
+      {hiddenCompanies.map((c) => (
+        <span key={c.id} className="flex items-center gap-1.5 rounded-full border border-border bg-surface py-1 pl-3 pr-1">
+          <span className="font-semibold uppercase tracking-[0.04em] text-ink">{sectorName(c)}</span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setHidden(c, false)}
+            className="rounded-full px-2 py-0.5 font-bold text-accent-strong transition hover:bg-surface-2 disabled:opacity-50"
+          >
+            mostrar
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+
+  const hideModal = (
+    <Modal
+      open={!!hiding}
+      onClose={() => setHiding(null)}
+      title="Tirar do organograma"
+      maxWidthClassName="max-w-md"
+      footer={
+        <>
+          <Button variant="ghost" type="button" onClick={() => setHiding(null)}>
+            Cancelar
+          </Button>
+          <Button type="button" disabled={busy} onClick={() => hiding && setHidden(hiding, true)}>
+            Tirar do organograma
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-ink">
+        <strong>{hiding ? sectorName(hiding) : ""}</strong> e as pessoas dela deixam de aparecer no organograma. A empresa continua nos
+        termos do onboarding e no cadastro dos colaboradores, e você pode mostrar de novo quando quiser.
+      </p>
+    </Modal>
+  );
 
   if (sectors.length === 0) {
     return (
-      <div className="rounded-[14px] border border-border bg-surface">
-        <EmptyState
-          icon={<IconUsers className="h-6 w-6" />}
-          title="Nenhuma empresa no organograma"
-          text="Cadastre as empresas com CNPJ no Onboarding (Termos) para montar a estrutura do grupo."
-        />
+      <div className="flex flex-col gap-4">
+        <div className="rounded-[14px] neon-cinza border bg-surface">
+          <EmptyState
+            icon={<IconUsers className="h-6 w-6" />}
+            title="Nenhuma empresa no organograma"
+            text={
+              hiddenCompanies.length > 0
+                ? "Todas as empresas estão fora do organograma. Mostre alguma abaixo."
+                : "Cadastre as empresas com CNPJ no Onboarding (Termos) para montar a estrutura do grupo."
+            }
+          />
+        </div>
+        {hiddenList}
       </div>
     );
   }
@@ -343,83 +444,45 @@ export function OrgChart({
                   <IconEdit className="h-4 w-4" />
                   Organizar áreas
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setHiding(open.company)}
+                  title="A empresa continua nos termos do onboarding e no cadastro dos colaboradores"
+                  className="flex h-9 items-center gap-2 rounded-[10px] border border-border-strong bg-surface px-3 text-xs font-semibold text-muted transition hover:border-critical hover:text-critical"
+                >
+                  <IconEyeOff className="h-4 w-4" />
+                  Tirar do organograma
+                </button>
               </div>
             )}
           </div>
 
-          {groups.length === 0 ? (
+          {open.people.length === 0 ? (
             <p className="rounded-[14px] border border-dashed border-border-strong px-4 py-8 text-center text-sm text-muted">
-              {open.company
-                ? "Nenhuma área cadastrada para esta empresa. Use “Organizar áreas” para criar as áreas (Tecnologia, Comercial...)."
-                : "Ninguém sem setor."}
+              Ninguém nesta empresa ainda.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {groups.map((g) => (
+            // Um organograma só, de cima para baixo; rola para o lado se não couber.
+            <div className="-mx-1 overflow-x-auto px-1 pb-1">
+              <div className="mx-auto flex w-max flex-col items-center pt-1">
                 <div
-                  key={g.key}
-                  style={openBrand && g.key !== "sem-area" ? { borderTopColor: openBrand, borderTopWidth: 3 } : undefined}
-                  className={`flex flex-col gap-3 rounded-[14px] border bg-surface p-3.5 ${
-                    g.key === "sem-area" ? "border-dashed border-border-strong sm:col-span-full" : "border-border"
-                  }`}
+                  data-theme="light"
+                  className="flex items-center gap-3 rounded-[12px] neon-cinza border bg-surface px-4 py-2.5"
                 >
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="font-display text-[15px] font-semibold uppercase tracking-[0.06em] text-ink">
-                      {g.key === "sem-area" && !open.company ? "Pessoas sem setor" : g.name}
-                    </span>
-                    <span className="font-mono text-xs tabular-nums text-muted">{g.leads.length + g.team.length}</span>
-                  </span>
-
-                  {g.key !== "sem-area" &&
-                    (g.leads.length > 0 ? (
-                      g.leads.map((e) => (
-                        <button
-                          key={e.id}
-                          type="button"
-                          onClick={() => onOpen(e)}
-                          className="flex items-center gap-2.5 rounded-[10px] bg-surface-2 p-2 text-left transition hover:bg-border"
-                        >
-                          <Avatar employee={e} status={todayStatus.get(e.id)} birthday={birthdayToday.has(e.id)} size="lg" color={openBrand} />
-                          <span className="flex min-w-0 flex-col leading-tight">
-                            <span className="truncate text-[13px] font-bold text-ink">{e.name}</span>
-                            <span className="text-[11px] text-muted">Responsável{e.role ? ` · ${e.role}` : ""}</span>
-                          </span>
-                        </button>
-                      ))
-                    ) : (
-                      <span className="rounded-[10px] border border-dashed border-border-strong px-3 py-2.5 text-xs text-muted">
-                        Sem responsável. Marque na ficha (Editar).
-                      </span>
-                    ))}
-
-                  {g.team.length > 0 && (
-                    <ul
-                      className={
-                        g.key === "sem-area"
-                          ? "grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3"
-                          : "ml-[15px] flex flex-col gap-1 border-l-2 border-border pl-3"
-                      }
-                    >
-                      {g.team.map((e) => (
-                        <li key={e.id}>
-                          <button
-                            type="button"
-                            onClick={() => onOpen(e)}
-                            title={e.role ? `${e.name} · ${e.role}` : e.name}
-                            className={`flex w-full items-center gap-2 rounded-[8px] px-1.5 py-1 text-left text-[13px] text-ink transition hover:bg-surface-2 ${
-                              e.active ? "" : "opacity-60"
-                            }`}
-                          >
-                            <Avatar employee={e} status={todayStatus.get(e.id)} birthday={birthdayToday.has(e.id)} />
-                            <span className="max-w-[65%] shrink-0 truncate">{shortName(e.name)}</span>
-                            {e.role && <span className="ml-auto min-w-0 truncate text-[11px] text-muted">{e.role}</span>}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                  {openLogo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={openLogo} alt="" className="h-8 w-auto max-w-[140px] object-contain" />
+                  ) : open === holding ? (
+                    <CffLogo className="h-7 w-auto text-[#17181a]" />
+                  ) : (
+                    <span className="font-display text-sm font-semibold uppercase tracking-[0.06em] text-ink">{open.name}</span>
                   )}
+                  <span className="border-l border-border pl-3 font-display text-lg font-bold tabular-nums text-ink">
+                    {open.people.length}
+                  </span>
                 </div>
-              ))}
+                <Children list={tree!.roots} ctx={treeCtx} />
+              </div>
             </div>
           )}
 
@@ -439,7 +502,145 @@ export function OrgChart({
           </span>
         </section>
       )}
+
+      {hiddenList}
+      {hideModal}
     </div>
+  );
+}
+
+interface NodeCtx {
+  kids: Map<string, Employee[]>;
+  status: Map<string, OccurrenceType>;
+  birthdayToday: Set<string>;
+  brand: string | null;
+  /** Nome do gestor que está fora da empresa (aparece como "responde a"). */
+  nameById: Map<string, string>;
+  areaNameById: Map<string, string>;
+  /** Quem está no topo (sem gestor nesta empresa). */
+  topIds: Set<string>;
+  onOpen: (employee: Employee) => void;
+}
+
+const LINE = "bg-border-strong";
+const PANEL_COLUMN = 200;
+
+/** Uma pessoa e, abaixo dela, quem responde a ela. */
+function Subtree({ employee, ctx }: { employee: Employee; ctx: NodeCtx }) {
+  return (
+    <div className="flex flex-col items-center">
+      <PersonNode employee={employee} ctx={ctx} />
+      <Children list={ctx.kids.get(employee.id) ?? []} ctx={ctx} parentArea={employee.areaId} />
+    </div>
+  );
+}
+
+/**
+ * Quem fica abaixo de alguém. Quem não tem ninguém abaixo vai para um quadro em
+ * lista (não alarga a árvore); quem tem equipe, ou responde pela área, abre um
+ * galho próprio ao lado.
+ */
+function Children({ list, ctx, parentArea = null }: { list: Employee[]; ctx: NodeCtx; parentArea?: string | null }) {
+  if (list.length === 0) return null;
+  const branches = list.filter((c) => c.areaLead || ctx.kids.has(c.id));
+  const leaves = list.filter((c) => !branches.includes(c));
+  const columns: React.ReactNode[] = [];
+  if (leaves.length > 0) {
+    const cols = leaves.length > 16 ? 3 : leaves.length > 6 ? 2 : 1;
+    columns.push(
+      <ul
+        key="equipe"
+        style={{ width: cols * PANEL_COLUMN, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+        className="grid gap-x-1 gap-y-0.5 rounded-[12px] border border-border bg-surface-2/60 p-1.5"
+      >
+        {leaves.map((e) => (
+          <li key={e.id} className="min-w-0">
+            {/* A área só aparece quando é diferente da de quem está acima. */}
+            <PersonRow employee={e} ctx={ctx} showArea={e.areaId !== parentArea} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  for (const b of branches) columns.push(<Subtree key={b.id} employee={b} ctx={ctx} />);
+
+  return (
+    <>
+      <span aria-hidden="true" className={`h-4 w-0.5 ${LINE}`} />
+      {columns.length === 1 ? (
+        columns[0]
+      ) : (
+        <div className="flex items-start">
+          {columns.map((col, i) => (
+            <div key={i} className="relative flex flex-col items-center px-1.5 pt-4">
+              {/* Barra que liga os irmãos e a linha que desce até cada um. */}
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 h-0.5 ${LINE} ${i === 0 ? "left-1/2" : "left-0"} ${i === columns.length - 1 ? "right-1/2" : "right-0"}`}
+              />
+              <span aria-hidden="true" className={`absolute left-1/2 top-0 h-4 w-0.5 -translate-x-1/2 ${LINE}`} />
+              {col}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Cartão de quem tem equipe (ou é responsável): foto, nome, cargo em destaque e área. */
+function PersonNode({ employee: e, ctx }: { employee: Employee; ctx: NodeCtx }) {
+  // No topo, mas com gestor: ele é de outra empresa.
+  const outside = e.managerId && ctx.topIds.has(e.id) ? ctx.nameById.get(e.managerId) : undefined;
+  const area = e.areaId ? ctx.areaNameById.get(e.areaId) : undefined;
+  return (
+    <button
+      type="button"
+      onClick={() => ctx.onOpen(e)}
+      title={[e.name, e.role, area].filter(Boolean).join(" · ")}
+      className={`flex w-[152px] flex-col items-center gap-1.5 rounded-[12px] neon-cinza border bg-surface px-2.5 py-3 text-center transition hover:border-border-strong hover:bg-surface-2 ${
+        e.active ? "" : "opacity-60"
+      }`}
+    >
+      <Avatar employee={e} status={ctx.status.get(e.id)} birthday={ctx.birthdayToday.has(e.id)} size="xl" color={ctx.brand} />
+      <span className="w-full truncate text-[13px] font-bold leading-tight text-ink">{shortName(e.name)}</span>
+      {e.role && (
+        <span
+          style={ctx.brand ? { background: ctx.brand, color: inkOn(ctx.brand) } : undefined}
+          className={`max-w-full truncate rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] ${ctx.brand ? "" : "bg-ink text-bg"}`}
+        >
+          {e.role}
+        </span>
+      )}
+      {(area || e.areaLead) && (
+        <span className="w-full truncate text-[10.5px] font-semibold text-muted">
+          {[area, e.areaLead ? "responsável" : null].filter(Boolean).join(" · ")}
+        </span>
+      )}
+      {outside && <span className="w-full truncate text-[10.5px] text-muted">Responde a {shortName(outside)}</span>}
+    </button>
+  );
+}
+
+/** Pessoa no quadro da equipe: nome e, embaixo, cargo (e a área, se mudar). */
+function PersonRow({ employee: e, ctx, showArea }: { employee: Employee; ctx: NodeCtx; showArea: boolean }) {
+  const area = e.areaId ? ctx.areaNameById.get(e.areaId) : undefined;
+  const detail = [e.role, showArea ? area : null].filter(Boolean).join(" · ");
+  return (
+    <button
+      type="button"
+      onClick={() => ctx.onOpen(e)}
+      title={[e.name, e.role, area].filter(Boolean).join(" · ")}
+      className={`flex w-full items-center gap-2 rounded-[8px] px-1.5 py-1 text-left text-[13px] text-ink transition hover:bg-surface ${
+        e.active ? "" : "opacity-60"
+      }`}
+    >
+      <Avatar employee={e} status={ctx.status.get(e.id)} birthday={ctx.birthdayToday.has(e.id)} />
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate font-semibold">{shortName(e.name)}</span>
+        {detail && <span className="truncate text-[11px] text-muted">{detail}</span>}
+      </span>
+    </button>
   );
 }
 
@@ -454,12 +655,19 @@ function Avatar({
   status?: OccurrenceType;
   /** Faz aniversário hoje. */
   birthday?: boolean;
-  size?: "sm" | "lg";
+  size?: "sm" | "lg" | "xl";
   /** Cor da marca da empresa (responsáveis). */
   color?: string | null;
 }) {
+  // Foto para crachá, quando há; sem foto (404), ficam as iniciais.
+  const [noPhoto, setNoPhoto] = useState(false);
   const ring = status === "folga" ? "outline outline-2 outline-offset-1 outline-ok" : status ? "outline outline-2 outline-offset-1 outline-warn" : "";
-  const dims = size === "lg" ? "h-8 w-8 rounded-[9px] text-[12.5px]" : "h-[26px] w-[26px] rounded-full text-[10.5px]";
+  const dims =
+    size === "xl"
+      ? "h-11 w-11 rounded-full text-[15px]"
+      : size === "lg"
+        ? "h-8 w-8 rounded-[9px] text-[12.5px]"
+        : "h-[26px] w-[26px] rounded-full text-[10.5px]";
   return (
     <span
       aria-hidden={!status && !birthday}
@@ -467,6 +675,16 @@ function Avatar({
       className={`relative flex shrink-0 items-center justify-center bg-gradient-to-b from-[#8a8c90] to-[#3a3b3f] font-display font-semibold text-white ${dims} ${ring}`}
     >
       {initials(employee.name)}
+      {!noPhoto && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/api/employees/${employee.id}/photo`}
+          alt=""
+          loading="lazy"
+          onError={() => setNoPhoto(true)}
+          className="absolute inset-0 h-full w-full rounded-[inherit] object-cover"
+        />
+      )}
       {status && <span className="sr-only"> ({OCCURRENCE_LABEL[status]} hoje)</span>}
       {birthday && (
         <span className="absolute -bottom-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-surface text-warn ring-1 ring-border">

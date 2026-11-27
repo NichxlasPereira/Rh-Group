@@ -155,20 +155,12 @@ body {
   }
 }
 /* "backwards": terminada a animação não sobra transform (que prenderia o "fixed" dos filhos). */
+/* Troca de seção: tudo entra junto e rápido (sem cascata, que dava sensação de atraso). */
 .rh-fade {
-  animation: rh-fade 0.22s ease-out backwards;
+  animation: rh-fade 0.16s ease-out backwards;
 }
 .rh-stagger > * {
-  animation: rh-fade 0.22s ease-out backwards;
-}
-.rh-stagger > :nth-child(2) {
-  animation-delay: 40ms;
-}
-.rh-stagger > :nth-child(3) {
-  animation-delay: 80ms;
-}
-.rh-stagger > :nth-child(n + 4) {
-  animation-delay: 120ms;
+  animation: rh-fade 0.16s ease-out backwards;
 }
 .rh-pill {
   transition:
@@ -258,4 +250,237 @@ body {
   .rh-pill {
     transition: none;
   }
+}
+
+/* Borda neon cinza (cartões do sistema): contorno claro com brilho suave. */
+:root,
+[data-theme="dark"] {
+  --neon-cinza: #b9bbc0;
+  --neon-cinza-glow: rgb(185 187 192 / 0.45);
+}
+
+[data-theme="light"] {
+  --neon-cinza: #8a8d93;
+  --neon-cinza-glow: rgb(110 113 119 / 0.42);
+}
+
+.neon-cinza {
+  border-color: var(--neon-cinza);
+  /* Só o traço neon, sem sombra espalhada: contorno + um fio de brilho colado nele. */
+  box-shadow:
+    0 0 0 1px var(--neon-cinza-glow),
+    0 0 3px var(--neon-cinza-glow);
+}
+
+/* Menu no topo: a caixinha de destaque desliza entre os ícones (eles não se mexem), no mesmo
+   ritmo em que o nome abre (.rh-top-nome). */
+.rh-pill-suave {
+  transition:
+    transform 0.22s ease-out,
+    width 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rh-pill-suave {
+    transition: none;
+  }
+}
+
+/* Menu no topo (computador): só a seção com data-aberto mostra o nome e o contador; as outras,
+   só o ícone (contador vira um ponto). Quem abre e fecha é o RhShell, direto na página. */
+@media (min-width: 1024px) {
+  .rh-top-nome {
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+  }
+  [data-aberto] > .rh-top-nome {
+    max-width: 14rem;
+    margin-left: 0.375rem;
+    opacity: 1;
+  }
+  /* Mesmo tempo da troca (SWITCH_MS no RhShell) e da entrada da página. */
+  [data-anima] .rh-top-nome {
+    transition:
+      max-width 0.34s cubic-bezier(0.33, 1, 0.68, 1),
+      margin 0.34s cubic-bezier(0.33, 1, 0.68, 1),
+      opacity 0.34s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  .rh-top-badge {
+    display: none;
+  }
+  [data-aberto] > .rh-top-badge {
+    display: inline-block;
+  }
+  [data-aberto] > .rh-top-ponto {
+    display: none;
+  }
+}
+/* Menu no topo (computador): o ícone da seção escolhida sobe, cresce um pouco e ganha fundo;
+   o nome aparece logo abaixo. Os outros ícones ficam parados. */
+@media (min-width: 1024px) {
+  .rh-dock-icone {
+    transition:
+      transform 0.24s cubic-bezier(0.33, 1, 0.68, 1),
+      background-color 0.25s ease-out,
+      color 0.25s ease-out;
+  }
+  [data-aberto] > .rh-dock-icone {
+    transform: translateY(-10px) scale(1.12);
+    /* Dentro do círculo, a mesma cor da barra: o contraste fica no traço neon cinza. */
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    /* Sem contorno nem sombra: só a bolinha neon e o rastro marcam o círculo. */
+    box-shadow: none;
+  }
+  /* Ícones juntos; o escolhido abre espaço e empurra um pouco os vizinhos. */
+  .rh-dock-item {
+    transition:
+      margin 0.24s cubic-bezier(0.33, 1, 0.68, 1),
+      color 0.2s ease-out;
+  }
+  .rh-dock-item[data-aberto] {
+    margin-inline: 14px;
+  }
+  /* Bolinha vermelha (cor da marca) correndo pela borda do ícone escolhido, deixando um rastro que some
+     (::before é o rastro, ::after a bolinha; giram juntos, a bolinha na frente). */
+  .rh-dock-icone::before,
+  .rh-dock-icone::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease-out;
+  }
+  .rh-dock-icone::before {
+    inset: 0;
+    border-radius: 9999px;
+    background: conic-gradient(from 0deg, transparent 0 70%, var(--brand) 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  }
+  /* A bolinha fica no alto do próprio círculo (mesmo tamanho), então gira em volta do centro
+     junto com o rastro, sem depender de medidas. */
+  /* Camada com folga (8px) em volta do círculo para o brilho da bolinha não ser cortado. */
+  .rh-dock-icone::after {
+    inset: -8px;
+    background: radial-gradient(circle at 50% 9px, var(--brand) 0 2.6px, color-mix(in srgb, var(--brand) 45%, transparent) 3.2px, transparent 6px);
+  }
+  [data-aberto] > .rh-dock-icone::before,
+  [data-aberto] > .rh-dock-icone::after {
+    opacity: 1;
+    animation: rh-giro 2.4s linear infinite;
+  }
+  button:not([data-aberto]):hover > .rh-dock-icone {
+    background-color: var(--color-surface-2);
+  }
+  /* Nome sem transform (centralizado pela própria caixa): o texto fica nítido, sem
+     ficar "torto" entre pixels; entra subindo 3px pela margem. */
+  /* O nome que sai some na hora (não passa por cima dos vizinhos que voltam ao lugar); o novo
+     aparece depois que o espaço abriu. */
+  .rh-dock-nome {
+    opacity: 0;
+    margin-bottom: -3px;
+    transition:
+      opacity 0s,
+      margin 0.24s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  [data-aberto] > .rh-dock-nome {
+    opacity: 1;
+    margin-bottom: 0;
+    transition:
+      opacity 0.15s ease-out 0.06s,
+      margin 0.24s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+}
+/* Menu lateral (computador): os mesmos botões, em coluna. O escolhido cresce sem subir e o
+   nome fica embaixo, empurrando os de baixo; letras um pouco mais juntas para caber na barra. */
+@media (min-width: 1024px) {
+  [data-dock="lateral"] .rh-dock-item {
+    height: 42px;
+  }
+  [data-dock="lateral"] .rh-dock-item[data-aberto] {
+    margin-inline: 0;
+    margin-block: 4px 24px;
+  }
+  [data-dock="lateral"] [data-aberto] > .rh-dock-icone {
+    transform: scale(1.12);
+  }
+  [data-dock="lateral"] .rh-dock-nome {
+    top: calc(100% + 6px);
+    bottom: auto;
+    margin-bottom: 0;
+    margin-top: -3px;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+  [data-dock="lateral"] [data-aberto] > .rh-dock-nome {
+    margin-top: 0;
+  }
+}
+@keyframes rh-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  [data-anima] .rh-top-nome,
+  .rh-dock-icone,
+  .rh-dock-nome,
+  .rh-dock-item {
+    transition: none;
+  }
+  [data-aberto] > .rh-dock-icone::before,
+  [data-aberto] > .rh-dock-icone::after {
+    animation: none;
+  }
+}
+
+/* Aba Colaboradores: a lista do setor entra deslizando do lado do setor escolhido
+   (mesmo tempo e curva da troca de seção no menu do topo). */
+@keyframes rh-slide-next {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes rh-slide-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+.rh-slide-next {
+  animation: rh-slide-next 0.34s cubic-bezier(0.33, 1, 0.68, 1) backwards;
+}
+.rh-slide-prev {
+  animation: rh-slide-prev 0.34s cubic-bezier(0.33, 1, 0.68, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rh-slide-next,
+  .rh-slide-prev {
+    animation: none;
+  }
+}
+
+/* Calendário do RH: cores próprias de campanha (azul) e treinamento (roxo). */
+:root,
+[data-theme="dark"] {
+  --cal-campanha: #8bbcf6;
+  --cal-campanha-soft: #17283d;
+  --cal-treino: #c1aef7;
+  --cal-treino-soft: #262040;
+}
+[data-theme="light"] {
+  --cal-campanha: #1d5fb0;
+  --cal-campanha-soft: #e2edfb;
+  --cal-treino: #6446c0;
+  --cal-treino-soft: #eeeafc;
+}
+.tone-campanha {
+  background-color: var(--cal-campanha-soft);
+  color: var(--cal-campanha);
+}
+.tone-treinamento {
+  background-color: var(--cal-treino-soft);
+  color: var(--cal-treino);
 }

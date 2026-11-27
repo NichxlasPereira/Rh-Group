@@ -7,6 +7,18 @@ import { parseAdmissionFields } from "@/lib/admissionValidation";
 import { admissionProgress, fieldsProgress } from "@/lib/admission";
 import { exportAdmissionToDrive } from "@/lib/admissionDrive";
 import { syncAdmissionToSheet } from "@/lib/admissionSheet";
+import { createStartKit } from "@/lib/startKit";
+import { sectorName } from "@/lib/admission";
+
+/** IDs dos itens do kit tirados desta contratação (JSON guardado no onboarding). */
+function parseSkip(raw: string | null): string[] {
+  try {
+    const v = JSON.parse(raw ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 function nameKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -68,26 +80,62 @@ export async function PATCH(
       return NextResponse.json({ error: "O nome do candidato ainda não foi preenchido." }, { status: 409 });
     }
 
+    // Já existe alguém com o mesmo nome? O RH decide: é a mesma pessoa (atualiza
+    // o cadastro com os dados deste onboarding) ou outra (cria um novo).
+    const mode = body?.employeeMode === "novo" || body?.employeeMode === "atualizar" ? body.employeeMode : null;
+    const sameName = (
+      await prisma.employee.findMany({ select: { id: true, name: true, department: true, role: true, active: true, areaId: true } })
+    ).filter((e) => nameKey(e.name) === nameKey(candidateName));
+    if (sameName.length > 0 && !mode) {
+      return NextResponse.json(
+        {
+          error: `Já existe ${sameName.length === 1 ? "um colaborador" : `${sameName.length} colaboradores`} com o nome ${candidateName}.`,
+          conflict: sameName.map((e) => ({ id: e.id, name: e.name, department: e.department, role: e.role, active: e.active })),
+        },
+        { status: 409 }
+      );
+    }
+    const target = mode === "atualizar" ? sameName.find((e) => e.id === body?.employeeId) : null;
+    if (mode === "atualizar" && !target) {
+      return NextResponse.json({ error: "Escolha qual cadastro atualizar." }, { status: 400 });
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
-      // Se já existe colaborador com o mesmo nome, reaproveita em vez de duplicar.
-      const employees = await tx.employee.findMany({ select: { id: true, name: true } });
-      const existing = employees.find((e) => nameKey(e.name) === nameKey(candidateName));
-      const employeeId = existing
-        ? (await tx.employee.update({ where: { id: existing.id }, data: { active: true } })).id
-        : (
-            await tx.employee.create({
-              data: {
-                name: candidateName,
-                department: admission.department,
-                role: admission.role,
-                active: true,
-                startDate: admission.startDate,
-              },
-            })
-          ).id;
-      // A data de início do onboarding vira a data de entrada da ficha (se ainda não houver).
-      if (admission.startDate) {
-        await tx.employee.updateMany({ where: { id: employeeId, startDate: null }, data: { startDate: admission.startDate } });
+      let employeeId: string;
+      if (target) {
+        // Mesma pessoa: reativa e traz os dados deste onboarding. Mudou de empresa:
+        // a área e o gestor da empresa anterior saem.
+        const department = admission.department ?? target.department;
+        const changedCompany = department !== target.department;
+        await tx.employee.update({
+          where: { id: target.id },
+          data: {
+            active: true,
+            department,
+            role: admission.role ?? target.role,
+            ...(admission.startDate ? { startDate: admission.startDate } : {}),
+            ...(changedCompany ? { areaId: null, areaLead: false, managerId: null } : {}),
+            // A área escolhida no onboarding vale (é da empresa do onboarding).
+            ...(admission.areaId ? { areaId: admission.areaId, areaLead: false } : {}),
+          },
+        });
+        if (changedCompany) {
+          await tx.attendanceOccurrence.updateMany({ where: { employeeId: target.id }, data: { employeeDepartment: department } });
+        }
+        employeeId = target.id;
+      } else {
+        employeeId = (
+          await tx.employee.create({
+            data: {
+              name: candidateName,
+              department: admission.department,
+              areaId: admission.areaId,
+              role: admission.role,
+              active: true,
+              startDate: admission.startDate,
+            },
+          })
+        ).id;
       }
       return tx.admission.update({ where: { id }, data: { status: "concluida", employeeId } });
     });
@@ -96,6 +144,16 @@ export async function PATCH(
     await exportAdmissionToDrive(updated.id);
     // Depois do Drive, para a planilha já levar o link da pasta.
     await syncAdmissionToSheet(updated.id);
+    // Kit de início: lista de ferramentas, acessos e equipamentos no Slack. Se o
+    // Slack falhar, o pedido fica na ficha com o motivo e dá para reenviar.
+    if (updated.employeeId) {
+      await createStartKit(updated.employeeId, {
+        admissionId: updated.id,
+        startDate: admission.startDate,
+        createdBy: auth.user.name,
+        skipItemIds: parseSkip(admission.startKitSkip),
+      }).catch((err) => console.error("Kit de início:", err));
+    }
     const withDrive = await prisma.admission.findUnique({ where: { id }, include: ADMISSION_INCLUDE });
     return NextResponse.json(publicAdmission(withDrive!));
   }
@@ -113,6 +171,12 @@ export async function PATCH(
   // sem ação, a rota grava o registro inteiro (cartão "Dados internos").
   const fields = body?.action === "empresa" ? null : parseAdmissionFields(body);
   if (fields && "error" in fields) return NextResponse.json({ error: fields.error }, { status: 400 });
+  if (fields && fields.data.areaId) {
+    const area = await prisma.companyArea.findUnique({ where: { id: fields.data.areaId }, include: { company: true } });
+    if (!area || sectorName(area.company) !== fields.data.department) {
+      return NextResponse.json({ error: "Essa área não é da empresa escolhida." }, { status: 400 });
+    }
+  }
   if (!fields && contractingCompanyId === undefined) {
     return NextResponse.json({ error: "Escolha a empresa." }, { status: 400 });
   }

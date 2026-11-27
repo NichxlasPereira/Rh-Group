@@ -6,6 +6,7 @@ import { Button } from "../Button";
 import { IconCalendarPlus, IconChevronDown, IconFile, IconPaperclip } from "../icons";
 import { BrandArt, BrandDot } from "../brand";
 import { DocumentStatusBadge } from "../admission/DocumentStatusBadge";
+import { StartKitCard } from "./StartKitCard";
 import { OccurrencesTable } from "./OccurrencesTable";
 import { EmployeeDocuments, UploadedDocument } from "./EmployeeDocuments";
 import { PortalAccessCard } from "./PortalAccessCard";
@@ -241,7 +242,7 @@ export function EmployeeProfile({
         </button>
         {/* Esqueleto da ficha: faixa do cabeçalho e os cartões abaixo. */}
         <div role="status" aria-label="Carregando a ficha" className="flex flex-col gap-4">
-          <div className="flex items-center gap-5 rounded-[18px] border border-border bg-surface px-5 py-6 sm:px-7">
+          <div className="flex items-center gap-5 rounded-[18px] neon-cinza border bg-surface px-5 py-6 sm:px-7">
             <span className="rh-skeleton h-[104px] w-[104px] shrink-0 rounded-[22px]" />
             <span className="flex flex-1 flex-col gap-3">
               <span className="rh-skeleton h-6 w-1/2 rounded-full" />
@@ -261,6 +262,7 @@ export function EmployeeProfile({
   }
 
   const employee = listed;
+  const manager = employee.managerId ? employees.find((e) => e.id === employee.managerId) : undefined;
   const admission = ficha.admission;
   const birth = ficha.record.find((r) => r.key === "birthDate")?.value ?? null;
   // Campos do onboarding que não estão na ficha cadastral (nacionalidade, estado civil...).
@@ -384,6 +386,7 @@ export function EmployeeProfile({
               {employee.areaId && areaNameById.has(employee.areaId)
                 ? ` · ${areaNameById.get(employee.areaId)}${employee.areaLead ? " (responsável)" : ""}`
                 : ""}
+              {manager ? ` · responde a ${manager.name}` : ""}
             </span>
             <h1 className="font-display text-[32px] font-semibold uppercase leading-none tracking-[0.02em] text-white sm:text-[38px]">
               {employee.name}
@@ -585,7 +588,7 @@ export function EmployeeProfile({
           </div>
 
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
-            <section aria-label="Saldo de folgas" className="flex items-center gap-4 rounded-[16px] border border-border bg-surface p-5">
+            <section aria-label="Saldo de folgas" className="flex items-center gap-4 rounded-[16px] neon-cinza border bg-surface p-5">
               <svg width="92" height="92" viewBox="0 0 100 100" role="img" aria-label={`${folgaRemaining} de ${employee.folgaAllowance} dias de folga disponíveis`}>
                 <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface-2)" strokeWidth="10" />
                 <circle
@@ -666,6 +669,10 @@ export function EmployeeProfile({
                 )
               )}
             </Card>
+
+            {/* Recarrega quando a empresa ou a área mudam (o kit é completado no servidor). */}
+            <StartKitCard key={`${employee.department}:${employee.areaId}`} employeeId={employee.id} />
+            <StartKitCard key={`saida:${employee.active}`} employeeId={employee.id} kind="saida" active={employee.active} />
           </div>
         </div>
       )}
@@ -716,7 +723,7 @@ function CollapsibleCard({
 }) {
   const contentId = useId();
   return (
-    <section aria-label={title} className="rounded-[16px] border border-border bg-surface">
+    <section aria-label={title} className="rounded-[16px] neon-cinza border bg-surface">
       <h2>
         <button
           type="button"
@@ -762,7 +769,7 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3.5 rounded-[16px] border border-border bg-surface p-5">
+    <section aria-label={title} className="flex flex-col gap-3.5 rounded-[16px] neon-cinza border bg-surface p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-[17px] font-semibold uppercase tracking-[0.06em] text-ink">{title}</h2>
         {badge}

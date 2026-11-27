@@ -259,6 +259,9 @@ export const IconCalendarX = strokeIcon(
 export const IconUserPlus = strokeIcon(
   "M15 20v-1.5A3.5 3.5 0 0 0 11.5 15h-5A3.5 3.5 0 0 0 3 18.5V20M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 8v6M22 11h-6"
 );
+export const IconUserMinus = strokeIcon(
+  "M15 20v-1.5A3.5 3.5 0 0 0 11.5 15h-5A3.5 3.5 0 0 0 3 18.5V20M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM16 11h6"
+);
 export const IconArrowUpTray = strokeIcon("M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3");
 export const IconChart = strokeIcon("M4 20V10M10 20V4M16 20v-7M22 20H2");
 export const IconKey = strokeIcon("M15 7a4 4 0 1 1-3.9 4.9L3 20v-3h3v-3h3l1.1-1.1A4 4 0 0 1 15 7z");
@@ -274,3 +277,44 @@ export const IconCake = strokeIcon(
 export const IconChevronLeft = strokeIcon("M15 6l-6 6 6 6");
 export const IconCopy = strokeIcon("M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1");
 export const IconHome = strokeIcon("M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z");
+export const IconCamera = strokeIcon("M4 8a1 1 0 0 1 1-1h3l1.5-2h5L16 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z");
+export const IconBriefcase = strokeIcon("M4 8h16v11H4zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M4 13h16");
+export const IconEyeOff = strokeIcon("M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6-.4.9-1.3 2.2-2.6 3.4M6.6 6.6C4.6 7.9 3.2 9.8 2.5 12c1 2 4.5 6 9.5 6 1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2");
+export const IconLayoutTop = strokeIcon("M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM3 9h18");
+export const IconLayoutSide = strokeIcon("M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 4v16");
+export const IconLayoutDashboard = strokeIcon(
+  "M4 4h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 15h6a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1zM14 4h6a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14 12h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"
+);
+export const IconMegaphone = strokeIcon(
+  "M18 8a3 3 0 0 1 0 6M10 8v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-5M12 8l4.6-3.8A.9.9 0 0 1 18 5v12a.9.9 0 0 1-1.4.8L12 14H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h8"
+);
+export const IconCalendar = strokeIcon(
+  "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+);
+export const IconClipboardCheck = strokeIcon(
+  "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2zM9 14l2 2 4-4"
+);
+export const IconTrendUp = strokeIcon("M3 17l6-6 4 4 8-8M15 7h6v6");
+export const IconTrendDown = strokeIcon("M3 7l6 6 4-4 8 8M15 17h6v-6");
+export const IconDoorEnter = strokeIcon("M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M3 12h11M10 8l4 4-4 4");
+export const IconDoorExit = strokeIcon("M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M10 12h11M17 8l4 4-4 4");
+export const IconFileWarning = strokeIcon(
+  "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v4M12 18h.01"
+);
+export const IconFlag = strokeIcon("M5 21V4M5 4h11l-2 4 2 4H5");
+export const IconParty = strokeIcon(
+  "M4 20l5-14 9 9-14 5zM9 6l9 9M14 4c0 1.5 1 2 2 2M19 9c-1.5 0-2 1-2 2M17 3l.01.01M21 7l.01.01M20 13l.01.01"
+);
+export const IconRibbon = strokeIcon("M12 3a4 4 0 0 1 4 4c0 3-4 7-4 7s-4-4-4-7a4 4 0 0 1 4-4zM9.5 12.5L6 21l3-1.5L10.5 22M14.5 12.5L18 21l-3-1.5L13.5 22");
+export const IconSchool = strokeIcon("M3 9l9-5 9 5-9 5-9-5zM7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5M21 9v6");
+export const IconHourglass = strokeIcon("M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9");
+export const IconSparkles = strokeIcon("M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15zM5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6L5 15z");
+export const IconBell = strokeIcon("M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0");
+export const IconFunnel = strokeIcon("M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z");
+export const IconText = strokeIcon("M4 6h16M4 12h16M4 18h10");
+export const IconPhone = strokeIcon(
+  "M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2 4 1.5V19a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"
+);
+export const IconCollapse = strokeIcon("M3 12h6M6.5 9l2.5 3-2.5 3M21 12h-6M17.5 9 15 12l2.5 3");
+export const IconDots = strokeIcon("M5 12h.01M12 12h.01M19 12h.01");
+export const IconCheck = strokeIcon("M5 12.5l4.5 4.5L19 7.5");

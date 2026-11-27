@@ -22,6 +22,9 @@ import { formatFileSize } from "@/lib/attendance";
 import { formatDateBR } from "@/lib/format";
 import { DocumentStatusBadge } from "./DocumentStatusBadge";
 import { TermsSettingsModal, companyIncomplete } from "./TermsSettingsModal";
+import { LocalCopyModal } from "./LocalCopyModal";
+import { AdmissionKitCard, kitStepStatus, type KitState } from "./AdmissionKitCard";
+import { Select } from "../Select";
 
 async function send(url: string, method: string, body?: unknown) {
   const res = await fetch(url, {
@@ -55,15 +58,16 @@ interface AdmissionsPanelProps {
   isAdmin: boolean;
   /** Concluir cria um colaborador: a página recarrega a lista dela. */
   onEmployeesChanged: () => void;
+  /** Depois de concluir, abre a ficha do novo colaborador (aba Colaboradores). */
+  onOpenEmployee?: (employeeId: string) => void;
   /** Busca do cabeçalho da página (nome, empresa ou cargo). */
   search: string;
   /** Cada vez que muda, cria um onboarding (botão "Novo onboarding" do cabeçalho). */
   createSignal: number;
   /** Lista atualizada: a página usa nos indicadores e no contador da barra lateral. */
   onAdmissionsChange?: (admissions: AdmissionInfo[]) => void;
-  /** Últimas ocorrências, mostradas ao lado da lista. */
-  recentOccurrences: { id: string; type: string; who: string; note: string; when: string }[];
-  onSeeOccurrences: () => void;
+  /** Lista que a página já tem: aparece na hora ao abrir a seção (e atualiza em seguida). */
+  initialAdmissions?: AdmissionInfo[] | null;
 }
 
 type Tone = "ok" | "warn" | "accent" | "muted";
@@ -119,16 +123,19 @@ export function AdmissionsPanel({
   departments,
   isAdmin,
   onEmployeesChanged,
+  onOpenEmployee,
   search,
   createSignal,
   onAdmissionsChange,
-  recentOccurrences,
-  onSeeOccurrences,
+  initialAdmissions = null,
 }: AdmissionsPanelProps) {
   const [companies, setCompanies] = useState<ContractingCompanyInfo[]>([]);
+  // Áreas de cada empresa (para escolher a área do onboarding em Dados internos).
+  const [areas, setAreas] = useState<{ id: string; companyId: string; name: string }[]>([]);
   const [termsSettings, setTermsSettings] = useState(false);
+  const [localCopy, setLocalCopy] = useState(false);
   const [choosingCompany, setChoosingCompany] = useState(false);
-  const [admissions, setAdmissions] = useState<AdmissionInfo[] | null>(null);
+  const [admissions, setAdmissions] = useState<AdmissionInfo[] | null>(initialAdmissions);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [link, setLink] = useState<{ url: string; admission: AdmissionInfo } | null>(null);
@@ -144,6 +151,13 @@ export function AdmissionsPanel({
       errorToast(err);
     }
   }, [onAdmissionsChange]);
+
+  useEffect(() => {
+    fetch("/api/frequencia/areas")
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setAreas)
+      .catch(() => undefined);
+  }, []);
 
   const loadCompanies = useCallback(async () => {
     try {
@@ -254,13 +268,16 @@ export function AdmissionsPanel({
   if (selected) {
     return (
       <AdmissionDetail
+        key={selected.id}
         admission={selected}
         departments={departments}
         companies={companies}
+        areas={areas}
         onBack={() => setSelectedId(null)}
         onChanged={load}
         onShowLink={(url) => setLink({ url, admission: selected })}
         onEmployeesChanged={onEmployeesChanged}
+        onOpenEmployee={onOpenEmployee}
         linkModal={link && <LinkModal link={link} onClose={() => setLink(null)} />}
       />
     );
@@ -275,7 +292,7 @@ export function AdmissionsPanel({
 
   return (
     <div className="flex flex-wrap items-start gap-4">
-      <section aria-label="Onboardings" className="min-w-0 flex-[999_1_640px] overflow-hidden rounded-[16px] border border-border bg-surface">
+      <section aria-label="Onboardings" className="min-w-0 flex-[999_1_640px] overflow-hidden rounded-[16px] neon-cinza border bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por situação">
             {filters.map((f) => (
@@ -295,18 +312,27 @@ export function AdmissionsPanel({
             ))}
           </div>
           {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setTermsSettings(true)}
-              className="text-xs font-semibold text-muted underline-offset-2 transition hover:text-ink hover:underline"
-            >
-              Empresas e termos
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setLocalCopy(true)}
+                className="text-xs font-semibold text-muted underline-offset-2 transition hover:text-ink hover:underline"
+              >
+                Cópia no computador
+              </button>
+              <button
+                type="button"
+                onClick={() => setTermsSettings(true)}
+                className="text-xs font-semibold text-muted underline-offset-2 transition hover:text-ink hover:underline"
+              >
+                Empresas e termos
+              </button>
+            </div>
           )}
         </div>
 
         {admissions === null ? (
-          <div className="rounded-[14px] border border-border bg-surface">
+          <div className="rounded-[14px] neon-cinza border bg-surface">
             <SkeletonRows rows={4} />
           </div>
         ) : visible.length === 0 ? (
@@ -383,7 +409,7 @@ export function AdmissionsPanel({
       </section>
 
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-        <section aria-label="Pendências" className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4">
+        <section aria-label="Pendências" className="flex flex-col gap-3 rounded-[16px] neon-cinza border bg-surface p-4">
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-[17px] font-bold text-ink">Pendências</h2>
             <span className="text-xs text-muted">{todo.length === 0 ? "nada agora" : `${todo.length} ${todo.length === 1 ? "item" : "itens"}`}</span>
@@ -412,34 +438,6 @@ export function AdmissionsPanel({
           )}
         </section>
 
-        <section aria-label="Ocorrências recentes" className="flex flex-col rounded-[16px] border border-border bg-surface p-4">
-          <div className="flex items-baseline justify-between pb-2">
-            <h2 className="font-display text-[17px] font-bold text-ink">Ocorrências recentes</h2>
-            <button
-              type="button"
-              onClick={onSeeOccurrences}
-              className="text-[12.5px] font-bold text-accent-strong underline-offset-2 hover:underline"
-            >
-              Ver todas
-            </button>
-          </div>
-          {recentOccurrences.length === 0 ? (
-            <p className="py-3 text-sm text-muted">Nenhuma ocorrência registrada.</p>
-          ) : (
-            recentOccurrences.map((o) => (
-              <div key={o.id} className="flex items-center gap-2.5 border-t border-border py-2.5">
-                <span className="w-[74px] shrink-0 rounded-[6px] bg-surface-2 py-0.5 text-center text-[11.5px] font-bold text-ink/80">
-                  {o.type}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col leading-snug">
-                  <span className="truncate text-[13px] font-semibold text-ink">{o.who}</span>
-                  <span className="truncate text-[11.5px] text-muted">{o.note}</span>
-                </span>
-                <span className="font-mono text-[11.5px] text-muted">{o.when}</span>
-              </div>
-            ))
-          )}
-        </section>
       </div>
 
       {link && <LinkModal link={link} onClose={() => setLink(null)} />}
@@ -450,6 +448,7 @@ export function AdmissionsPanel({
         onClose={() => setChoosingCompany(false)}
         onConfirm={(companyId) => create(companyId)}
       />
+      {isAdmin && <LocalCopyModal open={localCopy} onClose={() => setLocalCopy(false)} />}
       {isAdmin && (
         <TermsSettingsModal
           open={termsSettings}
@@ -469,29 +468,51 @@ function AdmissionDetail({
   admission,
   departments,
   companies,
+  areas,
   onBack,
   onChanged,
   onShowLink,
   onEmployeesChanged,
+  onOpenEmployee,
   linkModal,
 }: {
   admission: AdmissionInfo;
   departments: string[];
   companies: ContractingCompanyInfo[];
+  areas: { id: string; companyId: string; name: string }[];
   onBack: () => void;
   onChanged: () => Promise<void>;
   onShowLink: (url: string) => void;
   onEmployeesChanged: () => void;
+  onOpenEmployee?: (employeeId: string) => void;
   linkModal: React.ReactNode;
 }) {
   const [refusing, setRefusing] = useState<AdmissionDocumentInfo | null>(null);
+  const [sameName, setSameName] = useState<{ id: string; name: string; department: string | null; role: string | null; active: boolean }[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newDoc, setNewDoc] = useState("");
+  const [page, setPage] = useState<DetailPage>("candidato");
+  const [kitState, setKitState] = useState<KitState | null>(null);
+  const kitRefreshKey = `${admission.department}:${admission.areaId}:${admission.status}`;
   const p = admissionProgress(admission.documents);
   const d = fieldsProgress(admission.fields);
   const ready = p.approved >= p.required && d.filled >= d.required && !!admission.candidateName;
   const open = admission.status === "em_andamento";
   const base = `/api/admissions/${admission.id}`;
+
+  // Situação do kit para a barra de etapas, mesmo com outra página aberta.
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/admissions/${admission.id}/kit`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: KitState | null) => {
+        if (alive && data) setKitState(data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [admission.id, kitRefreshKey]);
 
   async function act(fn: () => Promise<unknown>, message: string) {
     try {
@@ -503,13 +524,41 @@ function AdmissionDetail({
     }
   }
 
+  /**
+   * Conclui o onboarding. Se já houver colaborador com o mesmo nome, o servidor
+   * devolve os cadastros parecidos e o RH escolhe: atualizar um deles ou criar novo.
+   */
+  async function conclude(choice: { employeeMode?: "novo" | "atualizar"; employeeId?: string }) {
+    try {
+      const res = await fetch(base, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "concluir", ...choice }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && Array.isArray(data.conflict)) {
+        setSameName(data.conflict);
+        return;
+      }
+      if (!res.ok) throw new Error(data.error || "Não foi possível concluir.");
+      setSameName(null);
+      await onChanged();
+      onEmployeesChanged();
+      toast.success(`${displayName(admission)} agora é colaborador ativo. Kit de início enviado no Slack.`);
+      // Vai para a ficha do colaborador: lá aparece o kit de início.
+      if (data.employeeId) onOpenEmployee?.(data.employeeId);
+    } catch (err) {
+      errorToast(err);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <button type="button" onClick={onBack} className="self-start text-sm text-muted hover:text-ink">
         ← Todos os onboardings
       </button>
 
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-[14px] border border-border bg-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-[14px] neon-cinza border bg-surface p-5">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className={`font-display text-2xl font-bold ${admission.candidateName ? "text-ink" : "italic text-muted"}`}>
@@ -562,12 +611,7 @@ function AdmissionDetail({
                 className="!px-4 !py-2 text-xs"
                 disabled={!ready}
                 title={ready ? undefined : "O candidato precisa preencher os dados e você aprovar os documentos obrigatórios"}
-                onClick={() =>
-                  act(async () => {
-                    await send(base, "PATCH", { action: "concluir" });
-                    onEmployeesChanged();
-                  }, `${displayName(admission)} agora é colaborador ativo.`)
-                }
+                onClick={() => conclude({})}
               >
                 Concluir onboarding
               </Button>
@@ -606,165 +650,202 @@ function AdmissionDetail({
         </div>
       </div>
 
-      <CandidateDataCard
-        fields={admission.fields}
-        editable={open}
-        onAdd={(body) => act(() => send(`${base}/fields`, "POST", body), "Dado incluído. O candidato já vê no link dele.")}
-        onToggle={(f) =>
-          act(
-            () => send(`${base}/fields/${f.id}`, "PATCH", { required: !f.required }),
-            f.required ? "Agora é opcional." : "Agora é obrigatório."
-          )
-        }
-        onRemove={(f) => act(() => send(`${base}/fields/${f.id}`, "DELETE"), "Dado retirado do pedido.")}
+      <DetailTabs
+        page={page}
+        onPage={setPage}
+        pages={[
+          { key: "candidato", label: "Candidato", hint: `${d.filled}/${d.required}`, done: d.filled >= d.required },
+          { key: "internos", label: "Dados internos", hint: admission.department ? undefined : "sem empresa", done: !!admission.department },
+          { key: "kit", label: "Kit de início", ...kitStepStatus(kitState) },
+          {
+            key: "documentos",
+            label: "Documentos",
+            hint: p.inReview > 0 ? `${p.inReview} para analisar` : `${p.approved}/${p.required}`,
+            done: p.approved >= p.required && p.inReview === 0,
+          },
+        ]}
       />
 
-      <InternalInfoCard
-        admission={admission}
-        departments={departments}
-        editable={admission.status !== "concluida"}
-        onSave={(body) => act(() => send(base, "PATCH", body), "Dados internos salvos.")}
-      />
+      {page === "candidato" && (
+        <CandidateDataCard
+          fields={admission.fields}
+          editable={open}
+          onAdd={(body) => act(() => send(`${base}/fields`, "POST", body), "Dado incluído. O candidato já vê no link dele.")}
+          onToggle={(f) =>
+            act(
+              () => send(`${base}/fields/${f.id}`, "PATCH", { required: !f.required }),
+              f.required ? "Agora é opcional." : "Agora é obrigatório."
+            )
+          }
+          onRemove={(f) => act(() => send(`${base}/fields/${f.id}`, "DELETE"), "Dado retirado do pedido.")}
+        />
+      )}
 
-      <h3 className="mt-2 font-display text-lg font-semibold text-ink">Documentos</h3>
-      <NdaCompanyCard
-        admission={admission}
-        companies={companies}
-        editable={open}
-        onChange={(contractingCompanyId) =>
-          act(
-            () => send(base, "PATCH", { action: "empresa", contractingCompanyId }),
-            contractingCompanyId
-              ? "Empresa definida. O candidato já vê os termos no link dele."
-              : "Termos retirados deste onboarding."
-          )
-        }
-      />
-      <ul className="flex flex-col gap-3">
-        {admission.documents.map((doc) => (
-          <li key={doc.id} className="rounded-[14px] border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-medium text-ink">
-                  {doc.name}
-                  {!doc.required && <span className="ml-1.5 text-xs font-normal text-muted">(opcional)</span>}
-                </p>
-                {doc.description && <p className="text-xs text-muted">{doc.description}</p>}
-                {doc.reviewedBy && doc.reviewedAt && doc.status !== "enviado" && (
-                  <p className="text-xs text-muted">
-                    {doc.status === "aprovado" ? "Aprovado" : "Recusado"} por {doc.reviewedBy} em{" "}
-                    {formatDateBR(doc.reviewedAt)}
-                  </p>
-                )}
-              </div>
-              <DocumentStatusBadge status={doc.status} />
-            </div>
+      {page === "internos" && (
+        <InternalInfoCard
+          admission={admission}
+          departments={departments}
+          areasFor={(sector) => {
+            const company = companies.find((c) => c.cnpj && (c.shortName || c.name).trim() === sector);
+            return company ? areas.filter((a) => a.companyId === company.id).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")) : [];
+          }}
+          editable={admission.status !== "concluida"}
+          onSave={(body) => act(() => send(base, "PATCH", body), "Dados internos salvos.")}
+        />
+      )}
 
-            {isGeneratedDocument(doc.kind) && doc.files.length > 0 && doc.status === "enviado" && (
-              <p className="mt-2 text-xs text-muted">
-                Antes de aprovar, confira a assinatura gov.br do PDF em{" "}
-                <a
-                  href="https://validar.iti.gov.br"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-accent-strong underline"
-                >
-                  validar.iti.gov.br
-                </a>
-                .
-              </p>
-            )}
+      {page === "kit" && (
+        <AdmissionKitCard
+          admissionId={admission.id}
+          refreshKey={kitRefreshKey}
+          onState={setKitState}
+        />
+      )}
 
-            {doc.status === "recusado" && doc.reviewNote && (
-              <p className="mt-2 rounded-[10px] bg-critical-soft px-3 py-2 text-sm text-ink">Motivo: {doc.reviewNote}</p>
-            )}
+      {page === "documentos" && (
+        <>
+          <NdaCompanyCard
+            admission={admission}
+            companies={companies}
+            editable={open}
+            onChange={(contractingCompanyId) =>
+              act(
+                () => send(base, "PATCH", { action: "empresa", contractingCompanyId }),
+                contractingCompanyId
+                  ? "Empresa definida. O candidato já vê os termos no link dele."
+                  : "Termos retirados deste onboarding."
+              )
+            }
+          />
+          <ul className="flex flex-col gap-3">
+            {admission.documents.map((doc) => (
+              <li key={doc.id} className="rounded-[14px] neon-cinza border bg-surface p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">
+                      {doc.name}
+                      {!doc.required && <span className="ml-1.5 text-xs font-normal text-muted">(opcional)</span>}
+                    </p>
+                    {doc.description && <p className="text-xs text-muted">{doc.description}</p>}
+                    {doc.reviewedBy && doc.reviewedAt && doc.status !== "enviado" && (
+                      <p className="text-xs text-muted">
+                        {doc.status === "aprovado" ? "Aprovado" : "Recusado"} por {doc.reviewedBy} em{" "}
+                        {formatDateBR(doc.reviewedAt)}
+                      </p>
+                    )}
+                  </div>
+                  <DocumentStatusBadge status={doc.status} />
+                </div>
 
-            {doc.files.length > 0 ? (
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {doc.files.map((f) => (
-                  <li key={f.id}>
+                {isGeneratedDocument(doc.kind) && doc.files.length > 0 && doc.status === "enviado" && (
+                  <p className="mt-2 text-xs text-muted">
+                    Antes de aprovar, confira a assinatura gov.br do PDF em{" "}
                     <a
-                      href={`/api/admission-files/${f.id}`}
+                      href="https://validar.iti.gov.br"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex max-w-[16rem] items-center gap-1.5 rounded-[8px] bg-surface-2 px-3 py-1.5 text-xs text-accent-strong hover:underline"
+                      className="font-semibold text-accent-strong underline"
                     >
-                      <IconPaperclip className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{f.fileName}</span>
-                      <span className="shrink-0 text-muted">{formatFileSize(f.size)}</span>
+                      validar.iti.gov.br
                     </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-xs text-muted">O candidato ainda não enviou este documento.</p>
-            )}
-
-            {open && (
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                {doc.files.length > 0 && doc.status !== "aprovado" && (
-                  <Button
-                    className="!px-3 !py-1.5 text-xs"
-                    onClick={() => act(() => send(`${base}/documents/${doc.id}`, "PATCH", { status: "aprovado" }), "Documento aprovado.")}
-                  >
-                    Aprovar
-                  </Button>
+                    .
+                  </p>
                 )}
-                {doc.files.length > 0 && doc.status !== "recusado" && (
-                  <Button variant="ghost" className="!px-3 !py-1.5 text-xs" onClick={() => setRefusing(doc)}>
-                    Recusar
-                  </Button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    act(
-                      () => send(`${base}/documents/${doc.id}`, "PATCH", { required: !doc.required }),
-                      doc.required ? "Agora é opcional." : "Agora é obrigatório."
-                    )
-                  }
-                  className="text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline"
-                >
-                  {doc.required ? "tornar opcional" : "tornar obrigatório"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => act(() => send(`${base}/documents/${doc.id}`, "DELETE"), "Documento retirado da lista.")}
-                  className="ml-auto text-xs font-semibold text-muted underline-offset-2 hover:text-critical hover:underline"
-                >
-                  retirar da lista
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
 
-      {open && (
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = newDoc.trim();
-            if (!name) return;
-            act(async () => {
-              await send(`${base}/documents`, "POST", { name, required: true });
-              setNewDoc("");
-            }, "Documento incluído. O candidato já vê no link dele.");
-          }}
-        >
-          <input
-            value={newDoc}
-            onChange={(e) => setNewDoc(e.target.value)}
-            placeholder="Pedir outro documento"
-            className={inputClass(false)}
-          />
-          <Button type="submit" variant="ghost" className="!px-4 shrink-0 text-xs">
-            <IconPlus className="h-3.5 w-3.5" />
-            Incluir
-          </Button>
-        </form>
+                {doc.status === "recusado" && doc.reviewNote && (
+                  <p className="mt-2 rounded-[10px] bg-critical-soft px-3 py-2 text-sm text-ink">Motivo: {doc.reviewNote}</p>
+                )}
+
+                {doc.files.length > 0 ? (
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {doc.files.map((f) => (
+                      <li key={f.id}>
+                        <a
+                          href={`/api/admission-files/${f.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex max-w-[16rem] items-center gap-1.5 rounded-[8px] bg-surface-2 px-3 py-1.5 text-xs text-accent-strong hover:underline"
+                        >
+                          <IconPaperclip className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{f.fileName}</span>
+                          <span className="shrink-0 text-muted">{formatFileSize(f.size)}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-xs text-muted">O candidato ainda não enviou este documento.</p>
+                )}
+
+                {open && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                    {doc.files.length > 0 && doc.status !== "aprovado" && (
+                      <Button
+                        className="!px-3 !py-1.5 text-xs"
+                        onClick={() => act(() => send(`${base}/documents/${doc.id}`, "PATCH", { status: "aprovado" }), "Documento aprovado.")}
+                      >
+                        Aprovar
+                      </Button>
+                    )}
+                    {doc.files.length > 0 && doc.status !== "recusado" && (
+                      <Button variant="ghost" className="!px-3 !py-1.5 text-xs" onClick={() => setRefusing(doc)}>
+                        Recusar
+                      </Button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        act(
+                          () => send(`${base}/documents/${doc.id}`, "PATCH", { required: !doc.required }),
+                          doc.required ? "Agora é opcional." : "Agora é obrigatório."
+                        )
+                      }
+                      className="text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline"
+                    >
+                      {doc.required ? "tornar opcional" : "tornar obrigatório"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => act(() => send(`${base}/documents/${doc.id}`, "DELETE"), "Documento retirado da lista.")}
+                      className="ml-auto text-xs font-semibold text-muted underline-offset-2 hover:text-critical hover:underline"
+                    >
+                      retirar da lista
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          {open && (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = newDoc.trim();
+                if (!name) return;
+                act(async () => {
+                  await send(`${base}/documents`, "POST", { name, required: true });
+                  setNewDoc("");
+                }, "Documento incluído. O candidato já vê no link dele.");
+              }}
+            >
+              <input
+                value={newDoc}
+                onChange={(e) => setNewDoc(e.target.value)}
+                placeholder="Pedir outro documento"
+                className={inputClass(false)}
+              />
+              <Button type="submit" variant="ghost" className="!px-4 shrink-0 text-xs">
+                <IconPlus className="h-3.5 w-3.5" />
+                Incluir
+              </Button>
+            </form>
+          )}
+        </>
       )}
+
+      <PageSteps page={page} onPage={setPage} />
 
       <RefuseModal
         document={refusing}
@@ -814,6 +895,131 @@ function AdmissionDetail({
       </Modal>
 
       {linkModal}
+      <Modal
+        open={!!sameName}
+        onClose={() => setSameName(null)}
+        title="Já existe alguém com esse nome"
+        maxWidthClassName="max-w-lg"
+        footer={
+          <Button type="button" variant="ghost" onClick={() => setSameName(null)}>
+            Cancelar
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-3 text-sm">
+          <p className="text-muted">
+            É a mesma pessoa? Atualizar traz deste onboarding a empresa, o cargo e a data de início (se a empresa mudar, a área e o gestor
+            antigos saem). Se for outra pessoa, crie um novo colaborador.
+          </p>
+          {(sameName ?? []).map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => conclude({ employeeMode: "atualizar", employeeId: e.id })}
+              className="flex flex-col items-start rounded-[12px] border border-border-strong px-4 py-3 text-left transition hover:bg-surface-2"
+            >
+              <span className="font-semibold text-ink">Atualizar o cadastro de {e.name}</span>
+              <span className="text-xs text-muted">
+                {[e.department ?? "sem empresa", e.role, e.active ? "ativo" : "desligado"].filter(Boolean).join(" · ")}
+              </span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => conclude({ employeeMode: "novo" })}
+            className="flex flex-col items-start rounded-[12px] border border-border-strong px-4 py-3 text-left transition hover:bg-surface-2"
+          >
+            <span className="font-semibold text-ink">Criar novo colaborador</span>
+            <span className="text-xs text-muted">É outra pessoa com o mesmo nome.</span>
+          </button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+type DetailPage = "candidato" | "internos" | "kit" | "documentos";
+
+const DETAIL_PAGES: { key: DetailPage; label: string }[] = [
+  { key: "candidato", label: "Candidato" },
+  { key: "internos", label: "Dados internos" },
+  { key: "kit", label: "Kit de início" },
+  { key: "documentos", label: "Documentos" },
+];
+
+/** Uma seção do onboarding por página, com a situação de cada uma na aba. */
+function DetailTabs({
+  page,
+  onPage,
+  pages,
+}: {
+  page: DetailPage;
+  onPage: (page: DetailPage) => void;
+  pages: { key: DetailPage; label: string; hint?: string; done?: boolean }[];
+}) {
+  return (
+    <div
+      id="onboarding-secoes"
+      role="tablist"
+      aria-label="Seções do onboarding"
+      className="grid scroll-mt-4 grid-cols-2 gap-1.5 rounded-[14px] neon-cinza border bg-surface p-1.5 lg:grid-cols-4"
+    >
+      {pages.map((t, i) => {
+        const active = page === t.key;
+        return (
+          <button
+            key={t.key}
+            role="tab"
+            type="button"
+            aria-selected={active}
+            onClick={() => onPage(t.key)}
+            className={`flex min-w-0 items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left transition ${
+              active ? "bg-ink text-bg" : "text-muted hover:bg-surface-2 hover:text-ink"
+            }`}
+          >
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold ${
+                active ? "bg-bg text-ink" : t.done ? "bg-ok-soft text-ok" : "bg-surface-2 text-muted"
+              }`}
+            >
+              {t.done ? "✓" : i + 1}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[13px] font-bold">{t.label}</span>
+              {t.hint && (
+                <span className={`block truncate text-[11.5px] ${active ? "text-bg/70" : t.done ? "text-ok" : "text-warn"}`}>{t.hint}</span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Anterior / próxima seção, no pé da página. */
+function PageSteps({ page, onPage }: { page: DetailPage; onPage: (page: DetailPage) => void }) {
+  const i = DETAIL_PAGES.findIndex((p) => p.key === page);
+  const prev = DETAIL_PAGES[i - 1];
+  const next = DETAIL_PAGES[i + 1];
+  const go = (p: DetailPage) => {
+    onPage(p);
+    document.getElementById("onboarding-secoes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+      {prev ? (
+        <button type="button" onClick={() => go(prev.key)} className="text-sm font-semibold text-muted hover:text-ink">
+          ← {prev.label}
+        </button>
+      ) : (
+        <span />
+      )}
+      {next && (
+        <button type="button" onClick={() => go(next.key)} className="text-sm font-semibold text-accent-strong hover:underline">
+          {next.label} →
+        </button>
+      )}
     </div>
   );
 }
@@ -942,7 +1148,7 @@ function CandidateDataCard({
   const missingPresets = DEFAULT_FIELDS.filter((preset) => !fields.some((f) => f.key === preset.key));
 
   return (
-    <section className="rounded-[14px] border border-border bg-surface p-5">
+    <section className="rounded-[14px] neon-cinza border bg-surface p-5">
       <h3 className="font-display text-lg font-semibold text-ink">Dados do candidato</h3>
       <p className="mb-3 text-xs text-muted">Preenchidos pelo próprio candidato no link.</p>
       {fields.length === 0 ? (
@@ -1015,17 +1221,21 @@ function CandidateDataCard({
 function InternalInfoCard({
   admission,
   departments,
+  areasFor,
   editable,
   onSave,
 }: {
   admission: AdmissionInfo;
   departments: string[];
+  /** Áreas da empresa (setor) escolhida. */
+  areasFor: (sector: string) => { id: string; name: string }[];
   editable: boolean;
   onSave: (body: Record<string, string>) => Promise<void>;
 }) {
   const initial = () => ({
     role: admission.role ?? "",
     department: admission.department ?? "",
+    areaId: admission.areaId ?? "",
     startDate: admission.startDate ? admission.startDate.slice(0, 10) : "",
     notes: admission.notes ?? "",
   });
@@ -1035,16 +1245,23 @@ function InternalInfoCard({
 
   if (!editing) {
     return (
-      <section className="flex flex-wrap items-start justify-between gap-3 rounded-[14px] border border-border bg-surface p-5">
+      <section className="flex flex-wrap items-start justify-between gap-3 rounded-[14px] neon-cinza border bg-surface p-5">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-semibold text-ink">Dados internos</h3>
           <p className="text-sm text-muted">
-            {[admission.role && `Cargo: ${admission.role}`, admission.department && `Setor: ${admission.department}`, admission.startDate && `Início: ${formatDateBR(admission.startDate)}`]
+            {[
+              admission.role && `Cargo: ${admission.role}`,
+              admission.department && `Setor: ${admission.department}`,
+              admission.department && admission.areaId && `Área: ${areasFor(admission.department).find((a) => a.id === admission.areaId)?.name ?? "—"}`,
+              admission.startDate && `Início: ${formatDateBR(admission.startDate)}`,
+            ]
               .filter(Boolean)
               .join(" · ") || "Cargo, setor e início ainda não informados."}
           </p>
           {admission.notes && <p className="mt-1 whitespace-pre-line text-sm text-ink">{admission.notes}</p>}
-          <p className="mt-1 text-xs text-muted">Só o RH vê. Cargo e setor vão para o cadastro do colaborador ao concluir.</p>
+          <p className="mt-1 text-xs text-muted">
+            Só o RH vê. Cargo, setor e área vão para o cadastro do colaborador ao concluir e definem o kit de início.
+          </p>
         </div>
         {editable && (
           <Button
@@ -1064,7 +1281,7 @@ function InternalInfoCard({
 
   return (
     <form
-      className="grid grid-cols-1 gap-4 rounded-[14px] border border-border bg-surface p-5 sm:grid-cols-3"
+      className="grid grid-cols-1 gap-4 rounded-[14px] neon-cinza border bg-surface p-5 sm:grid-cols-2 lg:grid-cols-4"
       onSubmit={async (e) => {
         e.preventDefault();
         // A rota grava o registro inteiro: manda junto o que o candidato preencheu.
@@ -1077,14 +1294,15 @@ function InternalInfoCard({
         setEditing(false);
       }}
     >
-      <h3 className="font-display text-lg font-semibold text-ink sm:col-span-3">Dados internos</h3>
+      <h3 className="font-display text-lg font-semibold text-ink sm:col-span-2 lg:col-span-4">Dados internos</h3>
       <Field label="Cargo">
         <input value={values.role} onChange={(e) => set("role", e.target.value)} className={inputClass(false)} autoFocus />
       </Field>
       <Field label="Setor (empresa)">
-        <select
+        <Select
           value={values.department}
-          onChange={(e) => set("department", e.target.value)}
+          // As áreas são de cada empresa: trocar de setor limpa a área.
+          onChange={(e) => setValues((v) => ({ ...v, department: e.target.value, areaId: "" }))}
           className={inputClass(false)}
         >
           <option value="">Sem setor</option>
@@ -1097,7 +1315,23 @@ function InternalInfoCard({
               {dep}
             </option>
           ))}
-        </select>
+        </Select>
+      </Field>
+      <Field label="Área">
+        <Select
+          value={values.areaId}
+          onChange={(e) => set("areaId", e.target.value)}
+          disabled={!values.department || areasFor(values.department).length === 0}
+          className={inputClass(false) + " disabled:opacity-60"}
+        >
+          <option value="">{values.department ? "Sem área" : "Escolha o setor primeiro"}</option>
+          {values.department &&
+            areasFor(values.department).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+        </Select>
       </Field>
       <Field label="Início previsto">
         <input
@@ -1107,10 +1341,10 @@ function InternalInfoCard({
           className={inputClass(false) + " font-mono"}
         />
       </Field>
-      <Field label="Observações (só o RH vê)" className="sm:col-span-3">
+      <Field label="Observações (só o RH vê)" className="sm:col-span-2 lg:col-span-4">
         <textarea value={values.notes} onChange={(e) => set("notes", e.target.value)} rows={2} className={inputClass(false) + " resize-y"} />
       </Field>
-      <div className="flex gap-2 sm:col-span-3">
+      <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
         <Button type="submit" className="!px-4 !py-1.5 text-xs">
           Salvar
         </Button>
@@ -1204,7 +1438,7 @@ function NdaCompanyCard({
   const signed = admission.documents.filter((d) => isGeneratedDocument(d.kind) && d.files.length > 0);
 
   return (
-    <section className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-surface p-4">
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] neon-cinza border bg-surface p-4">
       <div className="min-w-0">
         <p className="font-medium text-ink">Empresa contratante</p>
         <p className="text-xs text-muted">
@@ -1220,7 +1454,7 @@ function NdaCompanyCard({
         )}
       </div>
       {editable && companies.length > 0 ? (
-        <select
+        <Select
           value={current}
           onChange={(e) => {
             const next = e.target.value;
@@ -1243,7 +1477,7 @@ function NdaCompanyCard({
               {c.name}
             </option>
           ))}
-        </select>
+        </Select>
       ) : (
         <span className="text-sm text-ink">{company?.name ?? "Sem termos"}</span>
       )}

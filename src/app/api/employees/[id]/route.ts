@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFrequenciaUser } from "@/lib/frequenciaAccess";
 import { validateEmployeeInput } from "@/lib/attendanceValidation";
-import { resolveEmployeeArea } from "@/lib/companyAreas";
+import { checkManager, resolveEmployeeArea } from "@/lib/companyAreas";
 import { removeAttachmentFiles } from "@/lib/attachmentStorage";
 import { PERSONAL_OMIT } from "@/lib/employeeRecordServer";
+import { syncStartKit } from "@/lib/startKit";
 
 export async function PATCH(
   request: NextRequest,
@@ -26,6 +27,10 @@ export async function PATCH(
   // Trocar de setor tira a pessoa de uma área da empresa anterior.
   const area = await resolveEmployeeArea(prisma, result.data.department, result.data, existing);
   if ("error" in area) return NextResponse.json({ error: area.error }, { status: 400 });
+  if (result.data.managerId) {
+    const managerError = await checkManager(prisma, id, result.data.managerId);
+    if (managerError) return NextResponse.json({ error: managerError }, { status: 400 });
+  }
 
   // Mantém a cópia de nome/setor das ocorrências em dia com o cadastro.
   const employee = await prisma.$transaction(async (tx) => {
@@ -36,6 +41,10 @@ export async function PATCH(
     });
     return updated;
   });
+  // Mudou de empresa ou de área: o kit de início ganha os itens que passaram a valer.
+  if (employee.department !== existing.department || employee.areaId !== existing.areaId) {
+    await syncStartKit(id).catch((err) => console.error("Kit de início:", err));
+  }
   return NextResponse.json(employee);
 }
 

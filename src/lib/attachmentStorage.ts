@@ -16,8 +16,8 @@ const ALLOWED: Record<string, string> = {
 /** Só para notas fiscais: o XML da NFS-e, guardado e servido apenas como download. */
 const XML: Record<string, string> = { "application/xml": ".xml" };
 
-/** Pastas de arquivos: anexos de atestado, documentos de admissão e da ficha, logos das empresas, notas fiscais. */
-export type StorageFolder = "atestados" | "admissoes" | "colaboradores" | "empresas" | "notas";
+/** Pastas de arquivos: anexos de atestado, documentos de admissão e da ficha, logos das empresas, notas fiscais, prestadores. */
+export type StorageFolder = "atestados" | "admissoes" | "colaboradores" | "empresas" | "notas" | "prestadores";
 
 /**
  * Pasta dos arquivos: uma subpasta ao lado do arquivo SQLite. Assim, em
