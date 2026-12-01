@@ -8,6 +8,7 @@ import { Field, inputClass } from "./formControls";
 import { todayInputValue } from "@/lib/format";
 import type { Employee } from "@/lib/attendance";
 import type { StartKitView } from "@/lib/startKit";
+import { isPJ } from "@/lib/contracts";
 
 interface PreviewItem {
   id: string;
@@ -43,6 +44,7 @@ export function OffboardingModal({
   const [lastDay, setLastDay] = useState(todayInputValue());
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const pj = isPJ(employee?.contractType);
 
   useEffect(() => {
     if (!employee) return;
@@ -94,7 +96,7 @@ export function OffboardingModal({
     <Modal
       open={!!employee}
       onClose={onClose}
-      title="Desligar colaborador"
+      title={pj ? "Encerrar contrato do prestador" : "Desligar colaborador"}
       maxWidthClassName="max-w-lg"
       footer={
         <>
@@ -102,18 +104,31 @@ export function OffboardingModal({
             Cancelar
           </Button>
           <Button variant="danger" type="button" disabled={busy || !preview || !lastDay} onClick={confirm}>
-            {busy ? "Desligando…" : chosen.length > 0 && preview?.slackReady ? "Desligar e enviar" : "Desligar"}
+            {busy
+              ? pj
+                ? "Encerrando…"
+                : "Desligando…"
+              : `${pj ? "Encerrar contrato" : "Desligar"}${chosen.length > 0 && preview?.slackReady ? " e enviar" : ""}`}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4 text-sm">
         <p className="text-ink">
-          Desligar <strong>{employee?.name}</strong>? A pessoa sai da lista de ativos e não aparece mais ao registrar ocorrências. A ficha e o
-          histórico continuam guardados.
+          {pj ? (
+            <>
+              Encerrar o contrato de prestação de serviços de <strong>{employee?.name}</strong>? O prestador sai da lista de ativos. A ficha e o
+              histórico continuam guardados.
+            </>
+          ) : (
+            <>
+              Desligar <strong>{employee?.name}</strong>? A pessoa sai da lista de ativos e não aparece mais ao registrar ocorrências. A ficha e o
+              histórico continuam guardados.
+            </>
+          )}
         </p>
 
-        <Field label="Último dia">
+        <Field label={pj ? "Último dia de prestação do serviço" : "Último dia"}>
           <input type="date" value={lastDay} onChange={(e) => setLastDay(e.target.value)} className={inputClass(false)} />
         </Field>
 

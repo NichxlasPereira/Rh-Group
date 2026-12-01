@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFrequenciaUser } from "@/lib/frequenciaAccess";
 import { validateOccurrenceInput } from "@/lib/attendanceValidation";
 import { checkFolgaBalance } from "@/lib/folgaBalance";
+import { PJ_NO_OCCURRENCES, isPJ } from "@/lib/contracts";
 
 export async function GET() {
   const auth = await requireFrequenciaUser();
@@ -33,6 +34,9 @@ export async function POST(request: NextRequest) {
   const employee = await prisma.employee.findUnique({ where: { id: result.data.employeeId } });
   if (!employee) {
     return NextResponse.json({ error: "Colaborador não encontrado." }, { status: 404 });
+  }
+  if (isPJ(employee.contractType)) {
+    return NextResponse.json({ error: PJ_NO_OCCURRENCES }, { status: 409 });
   }
 
   const input = result.data;

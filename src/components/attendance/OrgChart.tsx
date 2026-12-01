@@ -12,6 +12,7 @@ import { Modal } from "../Modal";
 import { IconCake, IconEdit, IconEyeOff, IconUsers } from "../icons";
 import { brandStripe, companyLogoUrl } from "./CompanyBrandModal";
 import { EmptyState } from "./formControls";
+import { isPJ } from "@/lib/contracts";
 
 const NO_SECTOR = "Sem setor";
 
@@ -166,7 +167,9 @@ export function OrgChart({
 
   const openBrand = open?.company?.brandColor ?? null;
   const openLogo = open?.company ? companyLogoUrl(open.company) : null;
-  const tree = open ? buildTree([...open.people].sort(byName)) : null;
+  // Prestadores PJ ficam fora da árvore de gestão (sem gestor nem subordinados): bloco à parte.
+  const contractors = open ? open.people.filter((e) => isPJ(e.contractType)).sort(byName) : [];
+  const tree = open ? buildTree(open.people.filter((e) => !isPJ(e.contractType)).sort(byName)) : null;
   const treeCtx: NodeCtx = {
     kids: tree?.kids ?? new Map(),
     status: todayStatus,
@@ -482,6 +485,30 @@ export function OrgChart({
                   </span>
                 </div>
                 <Children list={tree!.roots} ctx={treeCtx} />
+                {contractors.length > 0 && (
+                  <section
+                    aria-label="Prestadores PJ"
+                    className="mt-6 flex flex-col items-center gap-2 border-t border-dashed border-border-strong pt-5"
+                  >
+                    <span className="font-display text-[13px] font-semibold uppercase tracking-[0.08em] text-ink">
+                      Prestadores PJ · {contractors.length}
+                    </span>
+                    <span className="text-xs text-muted">Contratos de prestação de serviços, fora da hierarquia de gestão.</span>
+                    <ul
+                      style={{
+                        width: Math.min(3, Math.ceil(contractors.length / 6)) * PANEL_COLUMN,
+                        gridTemplateColumns: `repeat(${Math.min(3, Math.ceil(contractors.length / 6))}, minmax(0, 1fr))`,
+                      }}
+                      className="grid max-w-full gap-x-1 gap-y-0.5 rounded-[12px] border border-dashed border-border-strong bg-surface-2/60 p-1.5"
+                    >
+                      {contractors.map((e) => (
+                        <li key={e.id} className="min-w-0">
+                          <PersonRow employee={e} ctx={treeCtx} showArea />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </div>
             </div>
           )}

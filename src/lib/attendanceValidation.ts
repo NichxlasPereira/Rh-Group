@@ -62,7 +62,9 @@ export function validateEmployeeInput(body: unknown): { data: EmployeeInput } | 
 
   let areaId: string | null | undefined;
   if (b.areaId !== undefined) areaId = typeof b.areaId === "string" && b.areaId ? b.areaId : null;
-  const areaLead = b.areaLead === undefined ? undefined : b.areaLead === true;
+  // Prestador PJ não tem saldo de folgas nem responde pela gestão de uma área.
+  const pj = contractType === "PJ";
+  const areaLead = pj ? false : b.areaLead === undefined ? undefined : b.areaLead === true;
   let managerId: string | null | undefined;
   if (b.managerId !== undefined) managerId = typeof b.managerId === "string" && b.managerId ? b.managerId : null;
 
@@ -72,7 +74,7 @@ export function validateEmployeeInput(body: unknown): { data: EmployeeInput } | 
       department,
       role,
       active,
-      folgaAllowance,
+      folgaAllowance: pj ? 0 : folgaAllowance,
       ...(startDate !== undefined ? { startDate } : {}),
       ...(contractType !== undefined ? { contractType } : {}),
       ...(contractEnd !== undefined ? { contractEnd } : {}),
