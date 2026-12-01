@@ -293,6 +293,9 @@ model Admission {
   areaId String?
   // Itens do kit de início que NÃO vão nesta contratação (JSON com os IDs dos itens).
   startKitSkip String?
+  // Tipo de contratação ("CLT" | "PJ" | "Estágio" | "Outro"): PJ pede documentos de empresa
+  // e vira prestador no cadastro ao concluir.
+  contractType String?
   // Empresa que contrata — usada no acordo de confidencialidade (NDA).
   contractingCompanyId String?
   contractingCompany   ContractingCompany? @relation(fields: [contractingCompanyId], references: [id], onDelete: SetNull)

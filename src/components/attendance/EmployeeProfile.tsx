@@ -6,6 +6,7 @@ import { IconCalendarPlus, IconChevronDown, IconEdit, IconFile, IconPaperclip, I
 import { BrandDot } from "../brand";
 import { ProfileBand, ProfileBrand } from "./ProfileBand";
 import { ProfileActions } from "./ProfileActions";
+import { isPJ, workerLabel } from "@/lib/contracts";
 import { companyLogoUrl } from "./CompanyBrandModal";
 import { DocumentStatusBadge } from "../admission/DocumentStatusBadge";
 import { StartKitCard } from "./StartKitCard";
@@ -268,6 +269,8 @@ export function EmployeeProfile({
 
   const employee = listed;
   const brand = profileBrand(companies, employee.department);
+  // Prestador PJ: sem controle de presença, saldo de folgas nem gestor (risco de vínculo).
+  const pj = isPJ(employee.contractType);
   const manager = employee.managerId ? employees.find((e) => e.id === employee.managerId) : undefined;
   const admission = ficha.admission;
   const birth = ficha.record.find((r) => r.key === "birthDate")?.value ?? null;
@@ -344,7 +347,8 @@ export function EmployeeProfile({
   const tabs: { key: ProfileTab; label: string; count?: number }[] = [
     { key: "resumo", label: "Resumo" },
     { key: "documentos", label: "Documentos", count: (admission?.documents.length ?? 0) + uploaded.length },
-    { key: "ocorrencias", label: "Ocorrências", count: mine.length },
+    // PJ não tem ocorrências; a aba só aparece se houver registros antigos para revisar.
+    ...(!pj || mine.length > 0 ? [{ key: "ocorrencias" as const, label: "Ocorrências", count: mine.length }] : []),
     { key: "historico", label: "Histórico" },
   ];
 
@@ -386,11 +390,12 @@ export function EmployeeProfile({
         }
         eyebrow={
           <span className="font-display text-[11.5px] font-medium uppercase tracking-[0.2em] text-white/80">
-            Colaborador{employee.department ? ` · ${employee.department}` : ""}
+            {workerLabel(employee.contractType)}
+            {employee.department ? ` · ${employee.department}` : ""}
             {employee.areaId && areaNameById.has(employee.areaId)
               ? ` · ${areaNameById.get(employee.areaId)}${employee.areaLead ? " (responsável)" : ""}`
               : ""}
-            {manager ? ` · responde a ${manager.name}` : ""}
+            {manager ? ` · ${pj ? "contato" : "responde a"} ${manager.name}` : ""}
           </span>
         }
         title={
@@ -432,13 +437,18 @@ export function EmployeeProfile({
         actions={
           <ProfileActions
             actions={[
-              ...(employee.active
+              ...(employee.active && !pj
                 ? [{ label: "Registrar ocorrência", icon: <IconCalendarPlus className="h-4 w-4" />, onClick: () => onRegister(employee) }]
                 : []),
               { label: "Editar ficha", icon: <IconEdit className="h-4 w-4" />, onClick: () => onEdit(employee) },
               employee.active
-                ? { label: "Desligar", icon: <IconUserMinus className="h-4 w-4" />, onClick: () => onToggleActive(employee), danger: true }
-                : { label: "Reativar", icon: <IconUserPlus className="h-4 w-4" />, onClick: () => onToggleActive(employee) },
+                ? {
+                    label: pj ? "Encerrar contrato" : "Desligar",
+                    icon: <IconUserMinus className="h-4 w-4" />,
+                    onClick: () => onToggleActive(employee),
+                    danger: true,
+                  }
+                : { label: pj ? "Reativar contrato" : "Reativar", icon: <IconUserPlus className="h-4 w-4" />, onClick: () => onToggleActive(employee) },
             ]}
           />
         }
@@ -536,6 +546,7 @@ export function EmployeeProfile({
               </p>
             </CollapsibleCard>
 
+            {!pj && (
             <Card title={`Ocorrências em ${year}`}>
               <div className="-mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                 <Legend color="bg-critical" label={`Faltas ${stats.totals.faltas}`} />
@@ -570,6 +581,7 @@ export function EmployeeProfile({
                 úteis · média da empresa: {stats.companyRate.toFixed(1).replace(".", ",")}%
               </p>
             </Card>
+            )}
 
             <Card title="Linha do tempo">
               <Timeline events={events.slice(0, 6)} />
@@ -586,6 +598,7 @@ export function EmployeeProfile({
           </div>
 
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
+            {!pj && (
             <section aria-label="Saldo de folgas" className="flex items-center gap-4 rounded-[16px] neon-cinza border bg-surface p-5">
               <svg width="92" height="92" viewBox="0 0 100 100" role="img" aria-label={`${folgaRemaining} de ${employee.folgaAllowance} dias de folga disponíveis`}>
                 <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface-2)" strokeWidth="10" />
@@ -612,6 +625,7 @@ export function EmployeeProfile({
                 <span className="text-xs text-muted">{stats.totals.folgas} folga(s) em {year}</span>
               </div>
             </section>
+            )}
 
             <Card
               title="Contrato"
@@ -690,6 +704,12 @@ export function EmployeeProfile({
         </div>
       )}
 
+      {tab === "ocorrencias" && pj && (
+        <p className="rounded-[12px] border border-warn/40 bg-warn-soft px-4 py-3 text-sm text-warn">
+          Prestador PJ não tem ocorrências de presença. Estes registros são anteriores à separação de PJ: revise com o jurídico se devem ser
+          mantidos ou excluídos. Não é possível lançar novos.
+        </p>
+      )}
       {tab === "ocorrencias" && (
         <OccurrencesTable occurrences={mine} hasAny={mine.length > 0} onEdit={onEditOccurrence} onDelete={onDeleteOccurrence} />
       )}

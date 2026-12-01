@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isPJ } from "@/lib/contracts";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Button } from "@/components/Button";
@@ -661,7 +662,15 @@ export default function FrequenciaPage() {
       );
       await fetchEmployees();
       setTogglingEmployee(null);
-      toast.success(emp.active ? `${emp.name} foi desligado(a). O histórico continua na ficha.` : `${emp.name} foi reativado(a).`);
+      toast.success(
+        isPJ(emp.contractType)
+          ? emp.active
+            ? `Contrato de ${emp.name} encerrado. O histórico continua na ficha.`
+            : `Contrato de ${emp.name} reativado.`
+          : emp.active
+            ? `${emp.name} foi desligado(a). O histórico continua na ficha.`
+            : `${emp.name} foi reativado(a).`
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro inesperado.");
     }
@@ -1180,23 +1189,24 @@ export default function FrequenciaPage() {
         onDone={async (emp, kit) => {
           await Promise.all([fetchEmployees(), fetchOffboardings()]);
           setTogglingEmployee(null);
-          if (kit?.slackError) toast.error(`${emp.name} foi desligado(a), mas: ${kit.slackError}`, { duration: 9000 });
-          else if (kit && kit.sentCount > 0) toast.success(`${emp.name} foi desligado(a). Offboarding enviado no Slack.`);
-          else toast.success(`${emp.name} foi desligado(a). O histórico continua na ficha.`);
+          const done = isPJ(emp.contractType) ? `Contrato de ${emp.name} encerrado` : `${emp.name} foi desligado(a)`;
+          if (kit?.slackError) toast.error(`${done}, mas: ${kit.slackError}`, { duration: 9000 });
+          else if (kit && kit.sentCount > 0) toast.success(`${done}. Offboarding enviado no Slack.`);
+          else toast.success(`${done}. O histórico continua na ficha.`);
         }}
       />
       <ConfirmDeleteModal
         open={!!togglingEmployee && !togglingEmployee.active}
-        title={togglingEmployee?.active ? "Desligar colaborador" : "Reativar colaborador"}
-        confirmLabel={togglingEmployee?.active ? "Desligar" : "Reativar"}
+        title={isPJ(togglingEmployee?.contractType) ? "Reativar contrato do prestador" : "Reativar colaborador"}
+        confirmLabel={isPJ(togglingEmployee?.contractType) ? "Reativar contrato" : "Reativar"}
         message={
           <>
-            {togglingEmployee?.active ? "Desligar" : "Reativar"} <strong>{togglingEmployee?.name}</strong>?
+            {isPJ(togglingEmployee?.contractType) ? "Reativar o contrato de" : "Reativar"} <strong>{togglingEmployee?.name}</strong>?
           </>
         }
         detail={
-          togglingEmployee?.active
-            ? "A pessoa sai da lista de ativos e não aparece mais ao registrar ocorrências. A ficha e o histórico continuam guardados."
+          isPJ(togglingEmployee?.contractType)
+            ? "O prestador volta para a lista de ativos."
             : "A pessoa volta para a lista de colaboradores ativos."
         }
         onClose={() => setTogglingEmployee(null)}

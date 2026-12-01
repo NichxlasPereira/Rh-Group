@@ -13,7 +13,10 @@ import {
   AdmissionStatus,
   AdmissionFieldInfo,
   ContractingCompanyInfo,
+  ADMISSION_CONTRACT_LABEL,
+  ADMISSION_CONTRACT_TYPES,
   DEFAULT_FIELDS,
+  PJ_FIELDS,
   admissionProgress,
   isGeneratedDocument,
   fieldsProgress,
@@ -247,15 +250,20 @@ export function AdmissionsPanel({
 
   // Um clique: cria com os dados e documentos padrão e já mostra o link. Com
   // mais de uma empresa, antes pergunta com qual serão os termos (confidencialidade e imagem).
-  async function create(contractingCompanyId?: string) {
-    if (contractingCompanyId === undefined && companies.length > 1) {
+  async function create(choice?: { contractingCompanyId?: string; contractType: string }) {
+    // Antes de gerar o link: o tipo de contratação (PJ pede documentos de empresa) e,
+    // com mais de uma empresa, com qual saem os termos.
+    if (!choice) {
       setChoosingCompany(true);
       return;
     }
     setChoosingCompany(false);
     setCreating(true);
     try {
-      const result = await send("/api/admissions", "POST", contractingCompanyId === undefined ? {} : { contractingCompanyId });
+      const result = await send("/api/admissions", "POST", {
+        contractType: choice.contractType,
+        ...(choice.contractingCompanyId === undefined ? {} : { contractingCompanyId: choice.contractingCompanyId }),
+      });
       await load();
       setLink({ url: result.link, admission: result.admission });
     } catch (err) {
@@ -378,7 +386,10 @@ export function AdmissionsPanel({
                             <span className={`truncate font-bold ${a.candidateName ? "text-ink" : "italic text-muted"}`}>
                               {a.candidateName ?? "Novo candidato"}
                             </span>
-                            <span className="truncate text-xs text-muted">{a.role || "Cargo não informado"}</span>
+                            <span className="truncate text-xs text-muted">
+                              {a.contractType === "PJ" ? "Prestador PJ · " : ""}
+                              {a.role || "Cargo não informado"}
+                            </span>
                           </span>
                         </span>
                         <span className="text-[12.5px] leading-snug text-ink/80">{companyName(a.contractingCompanyId)}</span>
@@ -446,7 +457,9 @@ export function AdmissionsPanel({
         companies={companies}
         busy={creating}
         onClose={() => setChoosingCompany(false)}
-        onConfirm={(companyId) => create(companyId)}
+        onConfirm={(companyId, contractType) =>
+          create({ contractingCompanyId: companies.length > 1 ? companyId : undefined, contractType })
+        }
       />
       {isAdmin && <LocalCopyModal open={localCopy} onClose={() => setLocalCopy(false)} />}
       {isAdmin && (
@@ -569,7 +582,9 @@ function AdmissionDetail({
             </span>
           </div>
           <p className="mt-1 text-sm text-muted">
-            {[admission.role, admission.department].filter(Boolean).join(" · ") || "Cargo não informado"}
+            {[admission.contractType ? ADMISSION_CONTRACT_LABEL[admission.contractType] ?? admission.contractType : null, admission.role, admission.department]
+              .filter(Boolean)
+              .join(" · ") || "Cargo não informado"}
             {admission.startDate && ` · início previsto ${formatDateBR(admission.startDate)}`}
           </p>
           <p className="text-xs text-muted">
@@ -1145,7 +1160,7 @@ function CandidateDataCard({
   onRemove: (field: AdmissionFieldInfo) => void;
 }) {
   const [extra, setExtra] = useState("");
-  const missingPresets = DEFAULT_FIELDS.filter((preset) => !fields.some((f) => f.key === preset.key));
+  const missingPresets = [...DEFAULT_FIELDS, ...PJ_FIELDS].filter((preset) => !fields.some((f) => f.key === preset.key));
 
   return (
     <section className="rounded-[14px] neon-cinza border bg-surface p-5">
@@ -1368,12 +1383,22 @@ function CompanyChoiceModal({
   companies: ContractingCompanyInfo[];
   busy: boolean;
   onClose: () => void;
-  onConfirm: (companyId: string) => void;
+  onConfirm: (companyId: string, contractType: string) => void;
 }) {
   const [companyId, setCompanyId] = useState<string | null>(null);
+  const [contractType, setContractType] = useState<string>("CLT");
+  const askCompany = companies.length > 1;
   useEffect(() => {
-    if (open) setCompanyId(null);
+    if (open) {
+      setCompanyId(null);
+      setContractType("CLT");
+    }
   }, [open]);
+
+  const option = (checked: boolean, muted = false) =>
+    `flex cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2.5 text-sm transition ${
+      checked ? "border-accent bg-accent-soft text-ink" : `border-border ${muted ? "text-muted" : "text-ink"} hover:bg-surface-2`
+    }`;
 
   return (
     <Modal
@@ -1386,36 +1411,47 @@ function CompanyChoiceModal({
           <Button variant="ghost" type="button" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="button" disabled={companyId === null || busy} onClick={() => onConfirm(companyId!)}>
+          <Button type="button" disabled={(askCompany && companyId === null) || busy} onClick={() => onConfirm(companyId ?? "", contractType)}>
             {busy ? "Gerando link..." : "Gerar link"}
           </Button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-muted">
-        Em qual empresa a pessoa vai trabalhar? O acordo de confidencialidade e o termo de uso de imagem saem
-        preenchidos com ela, junto com os documentos pedidos.
-      </p>
-      <div className="flex flex-col gap-2">
-        {companies.map((c) => (
-          <label
-            key={c.id}
-            className={`flex cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2.5 text-sm transition ${
-              companyId === c.id ? "border-accent bg-accent-soft text-ink" : "border-border text-ink hover:bg-surface-2"
-            }`}
-          >
-            <input type="radio" name="nda-company" checked={companyId === c.id} onChange={() => setCompanyId(c.id)} />
-            {c.name}
-          </label>
-        ))}
-        <label
-          className={`flex cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2.5 text-sm transition ${
-            companyId === "" ? "border-accent bg-accent-soft text-ink" : "border-border text-muted hover:bg-surface-2"
-          }`}
-        >
-          <input type="radio" name="nda-company" checked={companyId === ""} onChange={() => setCompanyId("")} />
-          Sem termos (confidencialidade e uso de imagem)
-        </label>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium text-ink">Tipo de contratação</p>
+          {ADMISSION_CONTRACT_TYPES.map((t) => (
+            <label key={t} className={option(contractType === t)}>
+              <input type="radio" name="contract-type" checked={contractType === t} onChange={() => setContractType(t)} />
+              {ADMISSION_CONTRACT_LABEL[t]}
+            </label>
+          ))}
+          {contractType === "PJ" && (
+            <p className="text-xs text-muted">
+              Pede os documentos da empresa (cartão CNPJ, contrato social ou MEI, dados bancários da empresa e o contrato de
+              prestação de serviços). Ao concluir, o cadastro vira prestador: sem controle de presença nem saldo de folgas.
+            </p>
+          )}
+        </div>
+
+        {askCompany && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-muted">
+              Em qual empresa a pessoa vai trabalhar? O acordo de confidencialidade e o termo de uso de imagem saem
+              preenchidos com ela, junto com os documentos pedidos.
+            </p>
+            {companies.map((c) => (
+              <label key={c.id} className={option(companyId === c.id)}>
+                <input type="radio" name="nda-company" checked={companyId === c.id} onChange={() => setCompanyId(c.id)} />
+                {c.name}
+              </label>
+            ))}
+            <label className={option(companyId === "", true)}>
+              <input type="radio" name="nda-company" checked={companyId === ""} onChange={() => setCompanyId("")} />
+              Sem termos (confidencialidade e uso de imagem)
+            </label>
+          </div>
+        )}
       </div>
     </Modal>
   );

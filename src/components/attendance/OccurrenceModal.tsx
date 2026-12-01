@@ -25,6 +25,7 @@ import { IconPaperclip, IconX } from "../icons";
 import { todayInputValue } from "@/lib/format";
 import { Field, inputClass } from "./formControls";
 import { Select } from "../Select";
+import { isPJ } from "@/lib/contracts";
 
 export interface OccurrenceFormValues {
   employeeId: string;
@@ -96,11 +97,12 @@ export function OccurrenceModal({
     setErrors({});
   }, [open, occurrence, preselectedEmployee]);
 
-  // Só ativos, mas mantém o colaborador atual da ocorrência mesmo se estiver inativo.
+  // Só ativos e sem os prestadores PJ (sem controle de presença), mas mantém o
+  // colaborador atual da ocorrência mesmo se estiver inativo.
   const employeeOptions = useMemo(
     () =>
       employees
-        .filter((e) => e.active || e.id === values.employeeId)
+        .filter((e) => ((e.active && !isPJ(e.contractType)) || e.id === values.employeeId))
         .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
     [employees, values.employeeId]
   );
@@ -227,8 +229,12 @@ export function OccurrenceModal({
               </option>
             ))}
           </Select>
-          {employees.length === 0 && (
+          {employees.length === 0 ? (
             <span className="text-xs text-muted">Cadastre um colaborador antes de registrar ocorrências.</span>
+          ) : (
+            employees.some((e) => e.active && isPJ(e.contractType)) && (
+              <span className="text-xs text-muted">Prestadores PJ não aparecem: não há controle de presença para PJ.</span>
+            )
           )}
         </Field>
 
