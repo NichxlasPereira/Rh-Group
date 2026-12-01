@@ -33,6 +33,35 @@ export const DEFAULT_CHECKLIST: ChecklistItem[] = [
   { name: "Foto para crachá", description: "Foto recente, de frente, com fundo claro.", required: true },
 ];
 
+/**
+ * Prestador PJ: documentos da empresa no lugar dos de empregado. O contrato de
+ * prestação de serviços é enviado pelo RH e volta assinado.
+ */
+export const PJ_CHECKLIST: ChecklistItem[] = [
+  { name: "Cartão CNPJ", description: "Comprovante de inscrição no CNPJ, emitido no site da Receita Federal.", required: true },
+  { name: "Contrato social ou certificado MEI", description: "Documento de constituição da empresa.", required: true },
+  { name: "Documento de identidade do titular (RG ou CNH)", description: "Frente e verso, legíveis.", required: true },
+  {
+    name: "Dados bancários da empresa",
+    description: "Comprovante com banco, agência e conta no nome da empresa (CNPJ).",
+    required: true,
+  },
+  { name: "Foto para crachá", description: "Foto recente, de frente, com fundo claro.", required: true },
+  {
+    name: "Contrato de prestação de serviços assinado",
+    description: "O RH envia o contrato; assine no gov.br e envie aqui.",
+    required: false,
+  },
+];
+
+/** Tipos de contratação do onboarding (o mesmo do cadastro). */
+export const ADMISSION_CONTRACT_TYPES = ["CLT", "PJ", "Estágio"] as const;
+export const ADMISSION_CONTRACT_LABEL: Record<string, string> = {
+  CLT: "CLT",
+  PJ: "PJ (prestação de serviços)",
+  Estágio: "Estágio",
+};
+
 export type FieldType = "text" | "cpf" | "rg" | "cnpj" | "date" | "email" | "tel" | "textarea";
 
 export interface FieldTemplate {
@@ -55,6 +84,12 @@ export const DEFAULT_FIELDS: FieldTemplate[] = [
   { key: "telefone", label: "Telefone / WhatsApp", type: "tel", required: true },
   { key: "endereco", label: "Endereço completo (com CEP)", type: "textarea", required: true },
   { key: "pix", label: "Chave Pix (CNPJ)", type: "cnpj", required: true },
+];
+
+/** Dados da empresa que o prestador PJ preenche, além dos padrão. */
+export const PJ_FIELDS: FieldTemplate[] = [
+  { key: "razaosocial", label: "Razão social da empresa", type: "text", required: true },
+  { key: "cnpj", label: "CNPJ da empresa", type: "cnpj", required: true },
 ];
 
 export interface AdmissionFieldInfo {
@@ -176,6 +211,8 @@ export interface AdmissionInfo {
   createdBy: string | null;
   employeeId: string | null;
   contractingCompanyId: string | null;
+  /** Tipo de contratação (PJ pede documentos de empresa e vira prestador no cadastro). */
+  contractType: string | null;
   /** Área da empresa (vai para o cadastro ao concluir e define o kit de início). */
   areaId: string | null;
   driveStatus: "enviado" | "erro" | "nao_configurado" | null;

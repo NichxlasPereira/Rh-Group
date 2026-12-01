@@ -8,6 +8,7 @@ import { DISPLAYABLE_IMAGE } from "@/lib/employeeProfile";
 import { RECORD_FIELDS, RecordEntry, RecordFieldKey } from "@/lib/employeeRecord";
 import { Field, inputClass } from "./formControls";
 import { Select } from "../Select";
+import { isPJ } from "@/lib/contracts";
 
 export interface EmployeeFormValues {
   name: string;
@@ -82,6 +83,7 @@ export function EmployeeModal({
   employees,
 }: EmployeeModalProps) {
   const [values, setValues] = useState<EmployeeFormValues>(EMPTY);
+  const pj = isPJ(values.contractType);
   const [error, setError] = useState<string>();
   const [allowanceError, setAllowanceError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -344,6 +346,11 @@ export function EmployeeModal({
           </Select>
         </Field>
 
+        {pj ? (
+          <p className="self-start rounded-[10px] border border-border bg-surface-2 px-3 py-2.5 text-xs text-muted sm:mt-[26px]">
+            Prestador PJ não é responsável de área nem entra na hierarquia do organograma.
+          </p>
+        ) : (
         <label
           className={`flex items-start gap-3 self-start rounded-[10px] border border-border bg-surface-2 px-3 py-2.5 text-sm sm:mt-[26px] ${
             values.areaId ? "" : "opacity-60"
@@ -361,13 +368,16 @@ export function EmployeeModal({
             <span className="block text-xs text-muted">Aparece no topo da área no organograma.</span>
           </span>
         </label>
+        )}
 
         <Field
-          label="Responde a"
+          label={pj ? "Contato da área" : "Responde a"}
           hint={
             !values.department
               ? "Escolha o setor (empresa) primeiro."
-              : "Gestor direto: monta os níveis do organograma. Sem gestor, a pessoa fica abaixo do responsável da área."
+              : pj
+                ? "Quem acompanha o contrato na área. Prestador PJ não tem gestor: não entra nos níveis do organograma."
+                : "Gestor direto: monta os níveis do organograma. Sem gestor, a pessoa fica abaixo do responsável da área."
           }
           className="sm:col-span-2"
         >
@@ -377,7 +387,7 @@ export function EmployeeModal({
             disabled={!values.department}
             className={inputClass(false) + " disabled:opacity-60"}
           >
-            <option value="">Ninguém (topo ou responsável da área)</option>
+            <option value="">{pj ? "Nenhum" : "Ninguém (topo ou responsável da área)"}</option>
             {/* Gestor salvo que saiu da lista (outra empresa ou inativo) continua visível até o RH trocar. */}
             {currentManager && !candidates.includes(currentManager) && (
               <option value={currentManager.id}>{currentManager.name} (fora da lista)</option>
@@ -405,6 +415,7 @@ export function EmployeeModal({
           </Select>
         </Field>
 
+        {!pj && (
         <Field
           label="Folgas a que tem direito (dias)"
           error={allowanceError}
@@ -425,6 +436,7 @@ export function EmployeeModal({
             placeholder="0"
           />
         </Field>
+        )}
 
         <Field label="Data de entrada">
           <input
@@ -438,7 +450,14 @@ export function EmployeeModal({
         <Field label="Tipo de contrato">
           <Select
             value={values.contractType}
-            onChange={(e) => setValues((v) => ({ ...v, contractType: e.target.value }))}
+            // PJ não tem saldo de folgas nem responde por área (o servidor também garante).
+            onChange={(e) =>
+              setValues((v) =>
+                e.target.value === "PJ"
+                  ? { ...v, contractType: e.target.value, folgaAllowance: "0", areaLead: false }
+                  : { ...v, contractType: e.target.value }
+              )
+            }
             className={inputClass(false)}
           >
             <option value="">Não informado</option>

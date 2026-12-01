@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFrequenciaUser } from "@/lib/frequenciaAccess";
 import { ADMISSION_INCLUDE, AGREEMENT_DOCUMENTS, admissionLink, newAdmissionToken, publicAdmission } from "@/lib/admissionServer";
 import { parseAdmissionFields, parseChecklist } from "@/lib/admissionValidation";
-import { DEFAULT_CHECKLIST, DEFAULT_FIELDS } from "@/lib/admission";
+import { ADMISSION_CONTRACT_TYPES, DEFAULT_CHECKLIST, DEFAULT_FIELDS, PJ_CHECKLIST, PJ_FIELDS } from "@/lib/admission";
 
 export async function GET() {
   const auth = await requireFrequenciaUser();
@@ -25,7 +25,10 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) ?? {};
   const fields = parseAdmissionFields(body);
   if ("error" in fields) return NextResponse.json({ error: fields.error }, { status: 400 });
-  const checklist = parseChecklist(body.documents ?? DEFAULT_CHECKLIST);
+  // Tipo de contratação: PJ pede os documentos e os dados da empresa (prestador de serviços).
+  const contractType = (ADMISSION_CONTRACT_TYPES as readonly string[]).includes(body.contractType) ? (body.contractType as string) : null;
+  const pj = contractType === "PJ";
+  const checklist = parseChecklist(body.documents ?? (pj ? PJ_CHECKLIST : DEFAULT_CHECKLIST));
   if ("error" in checklist) return NextResponse.json({ error: checklist.error }, { status: 400 });
 
   // Empresa dos termos (confidencialidade e uso de imagem): a escolhida pelo RH ("" = sem termos);
@@ -45,6 +48,7 @@ export async function POST(request: NextRequest) {
   const admission = await prisma.admission.create({
     data: {
       ...fields.data,
+      contractType,
       contractingCompanyId,
       tokenHash,
       tokenExpiresAt,
@@ -58,7 +62,7 @@ export async function POST(request: NextRequest) {
         ],
       },
       fields: {
-        create: DEFAULT_FIELDS.map((f, index) => ({ ...f, sortOrder: index })),
+        create: [...DEFAULT_FIELDS, ...(pj ? PJ_FIELDS : [])].map((f, index) => ({ ...f, sortOrder: index })),
       },
     },
     include: ADMISSION_INCLUDE,

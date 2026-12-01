@@ -115,6 +115,9 @@ export async function PATCH(
             role: admission.role ?? target.role,
             ...(admission.startDate ? { startDate: admission.startDate } : {}),
             ...(changedCompany ? { areaId: null, areaLead: false, managerId: null } : {}),
+            // Prestador PJ: tipo no cadastro, sem saldo de folgas nem responsável de área.
+            ...(admission.contractType ? { contractType: admission.contractType } : {}),
+            ...(admission.contractType === "PJ" ? { folgaAllowance: 0, areaLead: false } : {}),
             // A área escolhida no onboarding vale (é da empresa do onboarding).
             ...(admission.areaId ? { areaId: admission.areaId, areaLead: false } : {}),
           },
@@ -133,6 +136,7 @@ export async function PATCH(
               role: admission.role,
               active: true,
               startDate: admission.startDate,
+              contractType: admission.contractType,
             },
           })
         ).id;

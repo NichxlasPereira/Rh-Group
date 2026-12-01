@@ -3,6 +3,7 @@
 import { Employee, EmployeeSummary, pluralDias } from "@/lib/attendance";
 import { IconCalendarPlus, IconEdit, IconTrash, IconUsers } from "../icons";
 import { ActionButton, EmptyState } from "./formControls";
+import { isPJ } from "@/lib/contracts";
 
 interface EmployeesTableProps {
   employees: Employee[];
@@ -125,6 +126,9 @@ export function EmployeesTable({
                           >
                             {emp.name}
                           </button>
+                          {isPJ(emp.contractType) && (
+                            <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted">PJ</span>
+                          )}
                           {!emp.active && (
                             <span className="ml-2 rounded-full border border-border-strong px-2 py-0.5 text-[11px] font-medium text-muted">
                               inativo
@@ -134,6 +138,13 @@ export function EmployeesTable({
                         {emp.role && <p className="text-xs text-muted">{emp.role}</p>}
                       </td>
                       {!hideSector && <td className="px-4 py-3 text-muted">{emp.department || "—"}</td>}
+                      {/* Prestador PJ: sem controle de presença (faltas, atestados, folgas). */}
+                      {isPJ(emp.contractType) ? (
+                        <td colSpan={3} className="px-4 py-3 text-xs text-muted">
+                          Prestador PJ · sem controle de presença
+                        </td>
+                      ) : (
+                        <>
                       <td className="px-4 py-3">
                         <Count value={s?.faltas ?? 0} tone="critical" />
                         {s && s.faltasInjustificadas > 0 && (
@@ -157,9 +168,11 @@ export function EmployeesTable({
                           usedInPeriod={s?.diasFolga ?? 0}
                         />
                       </td>
+                        </>
+                      )}
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
-                          {emp.active && (
+                          {emp.active && !isPJ(emp.contractType) && (
                             <ActionButton label="Registrar ocorrência" onClick={() => onRegister(emp)}>
                               <IconCalendarPlus className="h-4 w-4" />
                             </ActionButton>
