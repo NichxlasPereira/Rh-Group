@@ -21,6 +21,7 @@ import {
 import { formatDateBR } from "@/lib/format";
 import { formatDuration, minutesBetween, occurrenceDays } from "@/lib/attendance";
 import { PortalProfileData } from "@/lib/portalProfile";
+import { isPJ, workerLabel } from "@/lib/contracts";
 
 type ProfileTab = "resumo" | "documentos" | "ocorrencias" | "historico";
 
@@ -106,6 +107,8 @@ export function PortalProfile() {
   }
 
   const { employee, record, occurrences, documents, admission, companyName } = data;
+  // Prestador PJ: sem controle de presença nem saldo de folgas (contrato de prestação de serviços).
+  const pj = isPJ(employee.contractType);
   const year = new Date().getFullYear();
   const yearOccurrences = occurrences.filter((o) => o.date.startsWith(String(year)));
   const months = MONTHS.map((label, i) => {
@@ -180,7 +183,7 @@ export function PortalProfile() {
   const tabs: { key: ProfileTab; label: string; count?: number }[] = [
     { key: "resumo", label: "Resumo" },
     { key: "documentos", label: "Documentos", count: admissionDocs.length + documents.length },
-    { key: "ocorrencias", label: "Ocorrências", count: occurrences.length },
+    ...(!pj || occurrences.length > 0 ? [{ key: "ocorrencias" as const, label: "Ocorrências", count: occurrences.length }] : []),
     { key: "historico", label: "Histórico" },
   ];
 
@@ -216,7 +219,8 @@ export function PortalProfile() {
         }
         eyebrow={
           <span className="font-display text-[11px] font-medium uppercase tracking-[0.2em] text-white/80 sm:text-[11.5px]">
-            Colaborador{where ? ` · ${where}` : ""}
+            {workerLabel(employee.contractType)}
+            {where ? ` · ${where}` : ""}
           </span>
         }
         title={
@@ -300,6 +304,7 @@ export function PortalProfile() {
               </p>
             </CollapsibleCard>
 
+            {!pj && (
             <Card title={`Minhas ocorrências em ${year}`}>
               <div className="-mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                 <Legend color="bg-critical" label={`Faltas ${totals.faltas}`} />
@@ -330,6 +335,7 @@ export function PortalProfile() {
                 Ausências no ano: <strong className="text-ink">{rate.toFixed(1).replace(".", ",")}%</strong> dos dias úteis
               </p>
             </Card>
+            )}
 
             <Card title="Linha do tempo">
               <Timeline events={events.slice(0, 6)} />
@@ -346,6 +352,7 @@ export function PortalProfile() {
           </div>
 
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
+            {!pj && (
             <section aria-label="Saldo de folgas" className="flex items-center gap-4 rounded-[16px] neon-cinza border bg-surface p-5">
               <svg width="92" height="92" viewBox="0 0 100 100" role="img" aria-label={`${folgaRemaining} de ${employee.folgaAllowance} dias de folga disponíveis`}>
                 <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface-2)" strokeWidth="10" />
@@ -374,6 +381,7 @@ export function PortalProfile() {
                 </span>
               </div>
             </section>
+            )}
 
             <Card
               title="Contrato"
@@ -392,7 +400,7 @@ export function PortalProfile() {
                 <Row label="Contratante" value={companyName ?? "—"} />
                 <Row label="Entrada" value={employee.startDate ? formatDateBR(employee.startDate) : "Não informada"} />
                 <Row label="Vigência até" value={employee.contractEnd ? formatDateBR(employee.contractEnd) : "Sem data"} />
-                {employee.managerName && <Row label="Responde a" value={employee.managerName} />}
+                {employee.managerName && <Row label={pj ? "Contato da área" : "Responde a"} value={employee.managerName} />}
               </dl>
             </Card>
 
