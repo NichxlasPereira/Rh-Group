@@ -51,6 +51,24 @@ export const FEEDBACK_LABEL: Record<FeedbackType, string> = {
 export function feedbackFor(stage: Stage): FeedbackType | null {
   return stage === "fase2" ? "fase2" : stage === "fase3" ? "teste" : stage === "reprovado" ? "reprovacao" : stage === "banco" ? "banco" : null;
 }
+/** Fase para onde a devolutiva leva o candidato (o inverso de feedbackFor). */
+export const STAGE_FOR_FEEDBACK: Record<FeedbackType, Stage> = {
+  fase2: "fase2",
+  teste: "fase3",
+  reprovacao: "reprovado",
+  banco: "banco",
+};
+/**
+ * Fase depois de registrar a devolutiva: a que o tipo pede, sem voltar atrás no quadro
+ * (quem já está na fase 3 ou contratado não volta para a fase 2 por uma aprovação antiga).
+ */
+export function stageAfterFeedback(current: Stage, type: FeedbackType | null): Stage {
+  if (!type) return current;
+  const target = STAGE_FOR_FEEDBACK[type];
+  const from = ACTIVE_STAGES.indexOf(current);
+  const to = ACTIVE_STAGES.indexOf(target);
+  return from >= 0 && to >= 0 && to < from ? current : target;
+}
 /** Dias que um contratado fica no quadro antes de ser descartado (só a contagem fica na vaga). */
 export const HIRED_KEEP_DAYS = 30;
 
