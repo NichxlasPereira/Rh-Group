@@ -83,6 +83,8 @@ model Employee {
   dataViews   EmployeeDataView[]
   documents   EmployeeDocument[]
   startKits   StartKitRequest[]
+  serviceGaps     ServiceGap[]
+  serviceClosings ServiceClosing[]
 
   @@index([name])
   @@index([managerId])
@@ -562,4 +564,36 @@ model JobCandidate {
 
   @@index([jobId])
   @@index([stage])
+}
+
+// Prestador PJ: dias em que o serviço não foi prestado (não é falta: PJ não tem
+// controle de jornada; é a medição do contrato). Somam no mês para o desconto.
+model ServiceGap {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  startDate  DateTime
+  endDate    DateTime
+  notes      String?
+  createdBy  String?
+  createdAt  DateTime @default(now())
+
+  @@index([employeeId, startDate])
+}
+
+// Fechamento do mês do prestador PJ: a quantidade de dias registrada para o
+// desconto na nota fiscal. Com o mês fechado, os dias dele não mudam.
+model ServiceClosing {
+  id           String   @id @default(cuid())
+  employeeId   String
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  month        String // "AAAA-MM"
+  days         Int
+  computedDays Int
+  notes        String?
+  closedBy     String?
+  closedAt     DateTime @default(now())
+
+  @@unique([employeeId, month])
+  @@index([month])
 }
