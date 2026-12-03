@@ -1391,7 +1391,7 @@ function PoolView({
                 value=""
                 onChange={(e) => e.target.value && onCall(c, e.target.value)}
                 disabled={open.length === 0}
-                className={`${inputClass(false)} h-9 w-44 shrink-0 text-xs disabled:opacity-50`}
+                className={`${inputClass(false).replace("w-full", "")} h-9 w-full shrink-0 text-xs disabled:opacity-50 sm:w-1/4 sm:min-w-[180px]`}
                 aria-label={`Chamar ${c.name} para uma vaga`}
               >
                 <option value="">{open.length ? "Chamar para vaga…" : "Sem vagas abertas"}</option>
