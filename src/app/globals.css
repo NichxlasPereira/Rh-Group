@@ -315,9 +315,9 @@ body {
     display: none;
   }
 }
-/* Menu no topo (computador): o ícone da seção escolhida sobe, cresce um pouco e ganha fundo;
-   o nome aparece logo abaixo. Os outros ícones ficam parados. */
-@media (min-width: 640px) {
+/* Menu de ícones (qualquer tamanho de tela): o ícone da seção escolhida sobe, cresce um pouco e
+   ganha fundo; o nome aparece logo abaixo. Os outros ícones ficam parados. */
+@media all {
   .rh-dock-icone {
     transition:
       transform 0.24s cubic-bezier(0.33, 1, 0.68, 1),
@@ -394,7 +394,7 @@ body {
 }
 /* Menu lateral (computador): os mesmos botões, em coluna. O escolhido cresce sem subir e o
    nome fica embaixo, empurrando os de baixo; letras um pouco mais juntas para caber na barra. */
-@media (min-width: 640px) {
+@media all {
   [data-dock="lateral"] .rh-dock-item {
     height: 42px;
   }
@@ -422,7 +422,7 @@ body {
     transform: rotate(360deg);
   }
 }
-@media (min-width: 640px) and (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   [data-anima] .rh-top-nome,
   .rh-dock-icone,
   .rh-dock-nome,
