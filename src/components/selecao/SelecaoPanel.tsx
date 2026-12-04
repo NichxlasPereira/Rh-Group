@@ -57,6 +57,7 @@ import {
   moveCandidate,
   nextStage,
   pct,
+  stageAfterFeedback,
   todayKey,
 } from "@/lib/selecao";
 import { redirectIfSessionExpired } from "@/lib/sessionClient";
@@ -330,10 +331,11 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
         today={today}
         onClose={() => setFeedbackFor(null)}
         onSave={async (c) => {
+          const moved = feedbackFor && c.stage !== feedbackFor.stage;
           const saved = await saveCandidate(c);
           if (saved) {
             setFeedbackFor(null);
-            toast.success("Devolutiva registrada.");
+            toast.success(moved ? `Devolutiva registrada. ${saved.name}: ${STAGE_SHORT[saved.stage]}.` : "Devolutiva registrada.");
           }
         }}
       />
@@ -1389,7 +1391,7 @@ function PoolView({
                 value=""
                 onChange={(e) => e.target.value && onCall(c, e.target.value)}
                 disabled={open.length === 0}
-                className={`${inputClass(false)} h-9 w-44 shrink-0 text-xs disabled:opacity-50`}
+                className={`${inputClass(false).replace("w-full", "")} h-9 w-full shrink-0 text-xs disabled:opacity-50 sm:w-1/4 sm:min-w-[180px]`}
                 aria-label={`Chamar ${c.name} para uma vaga`}
               >
                 <option value="">{open.length ? "Chamar para vaga…" : "Sem vagas abertas"}</option>
@@ -1698,6 +1700,7 @@ function FeedbackModal({
   }, [candidate, today]);
   if (!candidate) return null;
   const firstName = candidate.name.split(" ")[0];
+  const target = stageAfterFeedback(candidate.stage, form.type || null);
   return (
     <Modal
       open
@@ -1710,9 +1713,18 @@ function FeedbackModal({
           </Button>
           <Button
             type="button"
-            onClick={() =>
-              onSave({ ...candidate, feedbackAt: form.at || today, feedbackBy: form.by || null, feedbackType: form.type || null, feedbackNote: form.note || null })
-            }
+            onClick={() => {
+              // O tipo leva o cartão para a coluna certa; o prazo original da devolutiva continua valendo.
+              const base = target !== candidate.stage ? moveCandidate(candidate, target, today) : candidate;
+              onSave({
+                ...base,
+                feedbackDue: candidate.feedbackDue ?? base.feedbackDue,
+                feedbackAt: form.at || today,
+                feedbackBy: form.by || null,
+                feedbackType: form.type || null,
+                feedbackNote: form.note || null,
+              });
+            }}
           >
             Registrar devolutiva
           </Button>
@@ -1757,6 +1769,11 @@ function FeedbackModal({
               </option>
             ))}
           </Select>
+          {target !== candidate.stage && (
+            <span className="mt-1.5 block text-xs font-semibold text-ink">
+              Ao registrar, {firstName} vai para {STAGE_LABEL[target]}.
+            </span>
+          )}
         </Field>
         <Field label="Ponderações (opcional)">
           <textarea rows={3} value={form.note} maxLength={1000} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inputClass(false)} />

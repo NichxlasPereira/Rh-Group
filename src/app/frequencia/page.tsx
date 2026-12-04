@@ -48,6 +48,7 @@ import { CompanyBrandModal } from "@/components/attendance/CompanyBrandModal";
 import { EmployeeImportModal } from "@/components/attendance/EmployeeImportModal";
 import { PhotoImportModal } from "@/components/attendance/PhotoImportModal";
 import { AttendanceReports } from "@/components/attendance/AttendanceReports";
+import { ServiceMonthReport } from "@/components/attendance/ServiceMonthReport";
 import { EmployeeModal, EmployeeFormValues } from "@/components/attendance/EmployeeModal";
 import { AttachmentChanges, OccurrenceModal, OccurrenceFormValues } from "@/components/attendance/OccurrenceModal";
 import { ConfirmDeleteModal } from "@/components/attendance/ConfirmDeleteModal";
@@ -1096,6 +1097,7 @@ export default function FrequenciaPage() {
                   onOpen={(e) => setProfileId(e.id)}
                 />)
               ) : (
+                <>
                 <AttendanceReports
                   occurrences={reportOccurrences}
                   month={reportMonth}
@@ -1106,6 +1108,15 @@ export default function FrequenciaPage() {
                     setOccurrenceModalOpen(true);
                   }}
                 />
+                <ServiceMonthReport
+                  month={reportMonth}
+                  onOpen={(id) => {
+                    window.scrollTo({ top: 0 });
+                    setTab("colaboradores");
+                    setProfileId(id);
+                  }}
+                />
+                </>
               )}
             </div>
           </div>

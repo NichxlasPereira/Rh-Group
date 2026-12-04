@@ -10,6 +10,7 @@ import { isPJ, workerLabel } from "@/lib/contracts";
 import { companyLogoUrl } from "./CompanyBrandModal";
 import { DocumentStatusBadge } from "../admission/DocumentStatusBadge";
 import { StartKitCard } from "./StartKitCard";
+import { ServiceCard } from "./ServiceCard";
 import { OccurrencesTable } from "./OccurrencesTable";
 import { EmployeeDocuments, UploadedDocument } from "./EmployeeDocuments";
 import { PortalAccessCard } from "./PortalAccessCard";
@@ -545,6 +546,9 @@ export function EmployeeProfile({
                 )}
               </p>
             </CollapsibleCard>
+
+            {/* PJ: no lugar das ocorrências, os dias sem prestação do mês e o fechamento para desconto. */}
+            {pj && <ServiceCard employeeId={employee.id} active={employee.active} />}
 
             {!pj && (
             <Card title={`Ocorrências em ${year}`}>
