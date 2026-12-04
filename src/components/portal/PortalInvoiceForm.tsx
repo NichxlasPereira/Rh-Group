@@ -76,7 +76,7 @@ export function PortalInvoiceForm({ onCancel, onSent }: { onCancel: () => void; 
   return (
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col lg:gap-5">
       {/* Celular: uma coluna. Computador: dados à esquerda, arquivos à direita, num cartão. */}
-      <div className="flex flex-1 flex-col gap-5 px-4 pb-6 pt-2 lg:grid lg:flex-none lg:grid-cols-2 lg:gap-x-8 lg:rounded-[16px] lg:border lg:border-border lg:bg-surface lg:p-6">
+      <div className="flex flex-1 flex-col gap-5 pb-6 lg:grid lg:flex-none lg:grid-cols-2 lg:gap-x-8 lg:rounded-[16px] lg:border lg:border-border lg:bg-surface lg:p-6">
         <Field label="Mês da nota (competência)">
           <Select value={competence} onChange={(e) => setCompetence(e.target.value)} className={inputClass(false) + " h-12 text-base"}>
             {recentCompetences().map((c) => (
@@ -178,7 +178,7 @@ export function PortalInvoiceForm({ onCancel, onSent }: { onCancel: () => void; 
         )}
       </div>
 
-      <footer className="sticky bottom-0 border-t border-border bg-bg/95 px-4 pb-6 pt-3 backdrop-blur lg:static lg:flex lg:justify-end lg:gap-3 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      <footer className="sticky bottom-0 border-t border-border bg-bg/95 -mx-4 px-4 pb-6 pt-3 sm:-mx-8 sm:px-8 backdrop-blur lg:static lg:mx-0 lg:flex lg:justify-end lg:gap-3 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <Button type="button" variant="ghost" onClick={onCancel} disabled={submitting} className="hidden lg:inline-flex">
           Cancelar
         </Button>

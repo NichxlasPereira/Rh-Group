@@ -5,9 +5,7 @@ import { useRouter } from "next/navigation";
 import { INVOICE_STATUS_LABEL, InvoiceStatus, ServiceInvoice, competenceLabel, formatCents } from "@/lib/invoices";
 import { formatDateBR } from "@/lib/format";
 import { formatFileSize } from "@/lib/attendance";
-import { IconChevronLeft, IconChevronRight, IconFile, IconLogout, IconPaperclip, IconUser } from "../icons";
-import { BrandDot } from "../brand";
-import { PortalBrand } from "./PortalBrand";
+import { IconChevronRight, IconFile, IconPaperclip, IconUser } from "../icons";
 import { PortalInvoiceForm } from "./PortalInvoiceForm";
 import { PortalProfile } from "./PortalProfile";
 import { PORTAL_SOON, PortalShell, PortalView } from "./PortalShell";
@@ -50,24 +48,6 @@ export function PortalHome({ employee }: PortalHomeProps) {
   const pending = invoices?.filter((i) => i.status === "enviada").length ?? 0;
   const who = [employee.role, employee.department].filter(Boolean).join(" · ") || undefined;
 
-  // Topo no celular das telas internas: voltar e o nome da tela.
-  const backBar = (title: string) => (
-    <header className="flex items-center gap-2 px-3 pb-2 pt-5">
-      <button
-        type="button"
-        onClick={() => setView("inicio")}
-        aria-label="Voltar"
-        className="flex h-11 w-11 items-center justify-center rounded-[12px] text-ink transition hover:bg-surface"
-      >
-        <IconChevronLeft className="h-5 w-5" />
-      </button>
-      <h1 className="font-display text-[22px] font-semibold uppercase tracking-[0.04em] text-ink">
-        {title}
-        <BrandDot className="ml-1 h-[7px] w-[7px] align-baseline" />
-      </h1>
-    </header>
-  );
-
   if (view === "perfil") {
     return (
       <PortalShell
@@ -77,7 +57,6 @@ export function PortalHome({ employee }: PortalHomeProps) {
         onLogout={logout}
         title="Meu perfil"
         hideBand
-        mobileHeader={backBar("Meu perfil")}
       >
         <PortalProfile />
       </PortalShell>
@@ -93,7 +72,6 @@ export function PortalHome({ employee }: PortalHomeProps) {
         onLogout={logout}
         title="Nota fiscal"
         subtitle="PDF e XML da nota do mês. O RH confere e você acompanha a situação aqui."
-        mobileHeader={backBar("Nota fiscal")}
       >
         <PortalInvoiceForm
           onCancel={() => setView("inicio")}
@@ -114,21 +92,8 @@ export function PortalHome({ employee }: PortalHomeProps) {
       onLogout={logout}
       title={`Olá, ${firstName}`}
       subtitle={who}
-      mobileHeader={
-        <PortalBrand title={`Olá, ${firstName}`} subtitle={who}>
-          <button
-            type="button"
-            onClick={logout}
-            aria-label="Sair"
-            title="Sair"
-            className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-white/25 text-white transition hover:bg-white/10"
-          >
-            <IconLogout className="h-5 w-5" />
-          </button>
-        </PortalBrand>
-      }
     >
-      <div className="flex flex-col gap-6 px-4 py-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-start lg:p-0">
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-start">
         <section aria-label="Atalhos" className="grid grid-cols-2 gap-2.5">
           <button
             type="button"

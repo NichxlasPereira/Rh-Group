@@ -85,7 +85,7 @@ export function PortalProfile() {
 
   if (failed) {
     return (
-      <p className="mx-4 my-5 rounded-[12px] border border-border bg-surface px-4 py-3 text-sm text-muted lg:m-0">
+      <p className="rounded-[12px] border border-border bg-surface px-4 py-3 text-sm text-muted">
         Não foi possível abrir o seu perfil. Recarregue a página.
       </p>
     );
@@ -93,7 +93,7 @@ export function PortalProfile() {
 
   if (!data) {
     return (
-      <div role="status" aria-label="Carregando o perfil" className="flex flex-col gap-4 px-4 py-5 lg:p-0">
+      <div role="status" aria-label="Carregando o perfil" className="flex flex-col gap-4">
         <div className="flex items-center gap-5 rounded-[18px] neon-cinza border bg-surface px-5 py-6 sm:px-7">
           <span className="rh-skeleton h-[88px] w-[88px] shrink-0 rounded-[20px] sm:h-[104px] sm:w-[104px]" />
           <span className="flex flex-1 flex-col gap-3">
@@ -192,7 +192,7 @@ export function PortalProfile() {
     .join(" · ");
 
   return (
-    <div className="flex flex-col gap-5 px-4 py-5 lg:p-0">
+    <div className="flex flex-col gap-5">
       {/* Cabeçalho: o mesmo da ficha do RH (arte da empresa), sem botões de ação. */}
       <ProfileBand
         brand={data.brand}

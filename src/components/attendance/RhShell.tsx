@@ -34,7 +34,8 @@ interface RhShellProps<K extends string> {
   sections: RhSection<K>[];
   active: K;
   onChange: (key: K) => void;
-  user?: { name: string; role: "admin" | "member" } | null;
+  /** label: o que aparece sob o nome no menu da conta (padrão: Administrador / Acesso RH). */
+  user?: { name: string; role: "admin" | "member"; label?: string } | null;
   onChangePassword?: () => void;
   onLogout: () => void;
   /** Sigla ao lado do logo e na faixa do cabeçalho. */
@@ -434,7 +435,7 @@ function AccountMenu({
   onSwitchMenu,
   placement = "below",
 }: {
-  user: { name: string; role: "admin" | "member" } | null;
+  user: { name: string; role: "admin" | "member"; label?: string } | null;
   otherModules: ShellModuleLink[];
   settings: ShellSetting[];
   onChangePassword?: () => void;
@@ -510,7 +511,7 @@ function AccountMenu({
               </span>
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="truncate text-sm font-bold text-ink">{user.name}</span>
-                <span className="text-xs text-muted">{user.role === "admin" ? "Administrador" : "Acesso RH"}</span>
+                <span className="text-xs text-muted">{user.label ?? (user.role === "admin" ? "Administrador" : "Acesso RH")}</span>
               </span>
             </div>
           )}
