@@ -164,6 +164,26 @@ export function RhShell<K extends string>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, sections, topMenu]);
   useEffect(() => stopTopAnim, []);
+  // Menu que não cabe (janela estreita ou baixa) rola: a seção escolhida fica à vista, com o nome.
+  useEffect(() => {
+    const list = topListRef.current;
+    const el = topItem(active);
+    if (!list || !el) return;
+    const behavior: ScrollBehavior =
+      pillMoves && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto";
+    // Só a lista rola (nunca a página). No topo a lista é quem rola; no lateral, a nav em volta.
+    if (topMenu) {
+      list.scrollTo({ left: el.offsetLeft - (list.clientWidth - el.offsetWidth) / 2, behavior });
+      return;
+    }
+    const nav = list.parentElement;
+    if (!nav) return;
+    const top = el.offsetTop + list.offsetTop - nav.offsetTop;
+    const bottom = top + el.offsetHeight + 24; // o nome fica embaixo do ícone
+    if (top < nav.scrollTop) nav.scrollTo({ top: top - 8, behavior });
+    else if (bottom > nav.scrollTop + nav.clientHeight) nav.scrollTo({ top: bottom - nav.clientHeight, behavior });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, topMenu]);
 
   function goToTopSection(key: K) {
     const animate =
@@ -292,46 +312,30 @@ export function RhShell<K extends string>({
   if (topMenu) {
     return (
       <div className="flex flex-1 flex-col">
-        {/* Menu no topo: logo, seções lado a lado, outros módulos e a conta, numa barra só. */}
-        <div className="flex flex-col gap-3 border-b border-border bg-surface px-3 py-3 sm:sticky sm:top-0 sm:z-40 sm:flex-row sm:items-center sm:gap-5 sm:px-6 sm:py-2">
-          <div className="flex items-center justify-between gap-3 px-2 sm:px-0">
-            <div className="flex items-center gap-3">
-              <CffLogo className="h-7 w-auto text-ink" />
-              <span className="border-l border-border-strong pl-3 font-display text-[13px] font-medium uppercase tracking-[0.18em] text-muted">
-                {moduleLabel}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 sm:hidden">
-              {extra}
-              <ThemeToggle />
-            </div>
+        {/* Menu no topo (em qualquer tamanho de tela): logo, seções lado a lado, tema e conta, numa
+            barra só. Se as seções não couberem, a fileira de ícones rola para o lado. */}
+        <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-border bg-surface px-3 py-1 sm:gap-5 sm:px-6 sm:py-2">
+          <div className="flex shrink-0 items-center gap-3">
+            <CffLogo className="h-6 w-auto text-ink sm:h-7" />
+            <span className="hidden border-l border-border-strong pl-3 font-display text-[13px] font-medium uppercase tracking-[0.18em] text-muted sm:inline">
+              {moduleLabel}
+            </span>
           </div>
 
           <nav aria-label={`Seções do ${moduleLabel}`} className="min-w-0">
             <div
               ref={topListRef}
               data-anima={pillMoves ? "" : undefined}
-              className="relative -mx-1 flex gap-0.5 overflow-x-auto px-1 pb-1 sm:gap-0 sm:overflow-visible sm:px-2 sm:pb-0"
+              className="relative flex overflow-x-auto px-2 py-1 [scrollbar-width:thin]"
             >
-              {/* Celular: caixinha da seção atual (posição de placeTopPill). No computador quem
-                  marca a seção é o próprio ícone, que sobe (data-aberto). */}
-              <span
-                ref={topPillRef}
-                aria-hidden="true"
-                className="rh-pill-suave pointer-events-none absolute left-0 top-0 rounded-[9px] bg-accent-soft opacity-0 sm:hidden"
-              >
-                <span className="absolute bottom-0 left-1/2 h-[3px] w-4 -translate-x-1/2 rounded-full bg-ink" />
-              </span>
               {topButtons}
             </div>
           </nav>
 
           {/* À direita só o tema e a conta; o resto (outros módulos, senha, menu lateral, sair) fica no menu da conta. */}
-          <div className="flex shrink-0 items-center justify-end gap-2 px-1 sm:ml-auto sm:px-0">
-            <div className="hidden items-center gap-2 sm:flex">
-              {extra}
-              <ThemeToggle />
-            </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {extra}
+            <ThemeToggle />
             <AccountMenu
               user={user}
               otherModules={otherModules}
@@ -352,12 +356,12 @@ export function RhShell<K extends string>({
     <div className="flex flex-1 flex-row">
       {/* Menu lateral (em qualquer tamanho de tela, celular também): barra fina só com os ícones.
           A seção aberta mostra o nome embaixo; embaixo de tudo, o tema e a conta. */}
-      <aside className="sticky top-0 z-30 flex h-dvh w-[84px] shrink-0 flex-col gap-6 border-r border-border bg-surface py-5 sm:w-[96px]">
+      <aside className="sticky top-0 z-30 flex h-dvh w-[84px] shrink-0 flex-col gap-6 border-r border-border bg-surface py-5 sm:w-[96px] [@media(max-height:720px)]:gap-3 [@media(max-height:720px)]:py-3">
         <div className="flex items-center justify-center">
           <CffLogo className="h-auto w-12 text-ink sm:w-14" />
         </div>
 
-        <nav aria-label={navLabel} className="-my-2 min-h-0 min-w-0 overflow-y-auto py-2 [scrollbar-width:none]">
+        <nav aria-label={navLabel} className="-my-2 min-h-0 min-w-0 overflow-y-auto py-2 [scrollbar-width:thin]">
           <div
             ref={topListRef}
             data-anima={pillMoves ? "" : undefined}
@@ -369,7 +373,7 @@ export function RhShell<K extends string>({
           </div>
         </nav>
 
-        <div className="mt-auto flex flex-col items-center gap-3">
+        <div className="mt-auto flex flex-col items-center gap-3 [@media(max-height:720px)]:gap-2">
           {extra}
           <ThemeToggle placement="side" />
           <AccountMenu
@@ -468,8 +472,8 @@ function AccountMenu({
           role="menu"
           aria-label="Conta"
           className={`rh-fade absolute z-50 w-64 ${
-            placement === "side" ? "bottom-0 left-[calc(100%+10px)]" : "right-0 top-[calc(100%+8px)]"
-          } rounded-[14px] neon-cinza border bg-surface p-1.5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.55)]`}
+            placement === "side" ? "bottom-0 left-[calc(100%+10px)] max-h-[calc(100dvh-24px)]" : "right-0 top-[calc(100%+8px)] max-h-[calc(100dvh-80px)]"
+          } overflow-y-auto rounded-[14px] neon-cinza border bg-surface p-1.5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.55)]`}
         >
           {user && (
             <div className="flex items-center gap-3 px-3 pb-3 pt-2">
@@ -516,7 +520,7 @@ function AccountMenu({
                 Trocar minha senha
               </button>
             )}
-            <button type="button" role="menuitem" onClick={run(onSwitchMenu)} className={`${item} hidden sm:flex`}>
+            <button type="button" role="menuitem" onClick={run(onSwitchMenu)} className={item}>
               {placement === "side" ? (
                 <IconLayoutTop className="h-4 w-4 shrink-0 text-muted" />
               ) : (
