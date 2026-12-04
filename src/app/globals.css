@@ -417,6 +417,21 @@ body {
     margin-top: 0;
   }
 }
+/* Janela baixa: os ícones do menu lateral ficam mais juntos para caber; se ainda faltar
+   espaço, a lista rola (o tema e a conta continuam visíveis embaixo). */
+@media (max-height: 720px) {
+  [data-dock="lateral"] .rh-dock-item {
+    height: 36px;
+  }
+  [data-dock="lateral"] .rh-dock-item[data-aberto] {
+    margin-block: 2px 20px;
+  }
+}
+@media (max-height: 520px) {
+  [data-dock="lateral"] .rh-dock-item {
+    height: 32px;
+  }
+}
 @keyframes rh-giro {
   to {
     transform: rotate(360deg);
