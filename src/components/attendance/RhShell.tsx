@@ -326,7 +326,7 @@ export function RhShell<K extends string>({
             <div
               ref={topListRef}
               data-anima={pillMoves ? "" : undefined}
-              className="relative flex overflow-x-auto px-2 py-1 [scrollbar-width:thin]"
+              className="relative flex overflow-x-auto overflow-y-hidden px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {topButtons}
             </div>
