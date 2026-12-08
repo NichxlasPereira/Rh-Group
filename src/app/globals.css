@@ -417,6 +417,13 @@ body {
     margin-top: 0;
   }
 }
+/* Celular: a barra é mais estreita; letras um pouco mais juntas para o nome mais comprido
+   (Aniversariantes) caber sem ser cortado. */
+@media (max-width: 639px) {
+  [data-dock="lateral"] .rh-dock-nome {
+    letter-spacing: 0.03em;
+  }
+}
 /* Janela baixa: os ícones do menu lateral ficam mais juntos para caber; se ainda faltar
    espaço, a lista rola (o tema e a conta continuam visíveis embaixo). */
 @media (max-height: 720px) {
