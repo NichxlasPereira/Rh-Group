@@ -286,7 +286,7 @@ export function RhShell<K extends string>({
             <span className="font-display text-[11.5px] font-medium uppercase tracking-[0.2em] text-white/75">
               CFF Group · {moduleLabel}
             </span>
-            <h1 className="font-display text-[32px] font-semibold uppercase leading-none tracking-[0.02em] text-white sm:text-[38px]">
+            <h1 className="font-display text-[clamp(18px,5.6vw,32px)] font-semibold uppercase leading-none tracking-[0.02em] text-white [overflow-wrap:anywhere] sm:text-[38px]">
               {title}
               <BrandDot className="ml-1 h-2.5 w-2.5 align-baseline" />
             </h1>
@@ -360,7 +360,7 @@ export function RhShell<K extends string>({
           <CffLogo className="h-auto w-12 text-ink sm:w-14" />
         </div>
 
-        <nav aria-label={navLabel} className="-my-2 min-h-0 min-w-0 overflow-y-auto py-2 [scrollbar-width:thin]">
+        <nav aria-label={navLabel} className="-my-2 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             ref={topListRef}
             data-anima={pillMoves ? "" : undefined}
