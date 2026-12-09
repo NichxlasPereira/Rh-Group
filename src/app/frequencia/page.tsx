@@ -15,6 +15,7 @@ import {
   IconCamera,
   IconChart,
   IconFile,
+  IconLaptop,
   IconKey,
   IconCalendar,
   IconLayoutDashboard,
@@ -81,7 +82,9 @@ import { endOtherModuleSession, redirectIfSessionExpired } from "@/lib/sessionCl
 import { AccessPanel, ChangeOwnPasswordModal } from "@/components/attendance/AccessPanel";
 import { AdmissionsPanel } from "@/components/admission/AdmissionsPanel";
 import { InvoicesPanel } from "@/components/attendance/InvoicesPanel";
+import { ItTicketsPanel } from "@/components/attendance/ItTicketsPanel";
 import { ServiceInvoiceRow } from "@/lib/invoices";
+import { ItTicketRow } from "@/lib/itTickets";
 import { EmployeeProfile } from "@/components/attendance/EmployeeProfile";
 import { SkeletonRows } from "@/components/attendance/formControls";
 import {
@@ -122,6 +125,10 @@ const SECTION_COPY: Record<AttendanceTabKey, { title: string; description: strin
   admissoes: {
     title: "Onboarding",
     description: "Admissões digitais: dados, documentos e termos assinados pelo candidato.",
+  },
+  chamados: {
+    title: "Chamados de T.I.",
+    description: "Pedidos de ajuda que os colaboradores abrem pelo portal: responda e marque como resolvido; quem abriu acompanha por lá.",
   },
   notas: {
     title: "Notas fiscais",
@@ -204,6 +211,7 @@ export default function FrequenciaPage() {
   const [photosOpen, setPhotosOpen] = useState(false);
   const [birthdays, setBirthdays] = useState<Birthday[]>([]);
   const [invoices, setInvoices] = useState<ServiceInvoiceRow[] | null>(null);
+  const [tickets, setTickets] = useState<ItTicketRow[] | null>(null);
 
   const [occurrenceModalOpen, setOccurrenceModalOpen] = useState(false);
   const [editingOccurrence, setEditingOccurrence] = useState<Occurrence | null>(null);
@@ -314,6 +322,13 @@ export default function FrequenciaPage() {
     setInvoices(await res.json());
   }, []);
 
+  // Chamados de T.I. abertos pelo portal do colaborador.
+  const fetchTickets = useCallback(async () => {
+    const res = await fetch("/api/chamados");
+    if (sessionExpired(res) || !res.ok) return;
+    setTickets(await res.json());
+  }, []);
+
   useEffect(() => {
     setLoading(true);
     Promise.all([
@@ -325,11 +340,13 @@ export default function FrequenciaPage() {
       fetchAreas(),
       fetchBirthdays(),
       fetchInvoices(),
+      fetchTickets(),
     ]).finally(() => setLoading(false));
     endOtherModuleSession("frequencia");
-  }, [fetchEmployees, fetchOccurrences, fetchMe, fetchAdmissions, fetchCompanies, fetchAreas, fetchBirthdays, fetchInvoices]);
+  }, [fetchEmployees, fetchOccurrences, fetchMe, fetchAdmissions, fetchCompanies, fetchAreas, fetchBirthdays, fetchInvoices, fetchTickets]);
 
   const invoicesToReview = useMemo(() => invoices?.filter((i) => i.status === "enviada").length ?? 0, [invoices]);
+  const ticketsOpen = useMemo(() => tickets?.filter((t) => t.status === "aberto").length ?? 0, [tickets]);
 
   // Onboardings: indicador do topo e contador de documentos para analisar na barra lateral.
   const onboardingSummary = useMemo(() => {
@@ -363,10 +380,11 @@ export default function FrequenciaPage() {
       { key: "admissoes", label: "Onboarding", icon: IconUserPlus, badge: onboardingSummary?.toReview },
       { key: "offboarding", label: "Offboarding", icon: IconUserMinus, badge: offboardingsPending },
       { key: "notas", label: "Notas fiscais", icon: IconFile, badge: invoicesToReview },
+      { key: "chamados", label: "Chamados", icon: IconLaptop, badge: ticketsOpen },
       { key: "relatorios", label: "Relatórios", icon: IconChart },
     ];
     return list;
-  }, [onboardingSummary, birthdaysToday, invoicesToReview, providersAttention, offboardingsPending, selecaoAttention]);
+  }, [onboardingSummary, birthdaysToday, invoicesToReview, ticketsOpen, providersAttention, offboardingsPending, selecaoAttention]);
 
   // Configurações (administradores), no menu da conta: Acessos e os kits do Slack
   // (onboarding: kit de boas-vindas; offboarding: pedidos de desligamento).
@@ -787,7 +805,7 @@ export default function FrequenciaPage() {
           Nova vaga
         </Button>
       </>
-    ) : tab === "acessos" || tab === "notas" ? null : tab === "calendario" ? (
+    ) : tab === "acessos" || tab === "notas" || tab === "chamados" ? null : tab === "calendario" ? (
       <>
         {me?.role === "admin" && (
           <Button
@@ -919,6 +937,8 @@ export default function FrequenciaPage() {
           />
         ) : tab === "notas" ? (
           <InvoicesPanel invoices={invoices} onChanged={fetchInvoices} />
+        ) : tab === "chamados" ? (
+          <ItTicketsPanel tickets={tickets} onChanged={fetchTickets} isAdmin={me?.role === "admin"} />
         ) : tab === "calendario" ? (
           <CalendarPanel
             events={calendarEvents}

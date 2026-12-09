@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { INVOICE_STATUS_LABEL, InvoiceStatus, ServiceInvoice, competenceLabel, formatCents } from "@/lib/invoices";
 import { formatDateBR } from "@/lib/format";
 import { formatFileSize } from "@/lib/attendance";
-import { IconChevronRight, IconFile, IconPaperclip, IconUser } from "../icons";
+import { IconChevronRight, IconFile, IconLaptop, IconPaperclip, IconUser } from "../icons";
+import { ItTicket } from "@/lib/itTickets";
 import { PortalInvoiceForm } from "./PortalInvoiceForm";
 import { PortalProfile } from "./PortalProfile";
+import { PortalTickets } from "./PortalTickets";
 import { PORTAL_SOON, PortalShell, PortalView } from "./PortalShell";
 
 interface PortalHomeProps {
@@ -24,6 +26,8 @@ export function PortalHome({ employee }: PortalHomeProps) {
   const [view, setView] = useState<PortalView>("inicio");
   const [invoices, setInvoices] = useState<ServiceInvoice[] | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [tickets, setTickets] = useState<ItTicket[] | null>(null);
+  const [ticketsError, setTicketsError] = useState(false);
   const router = useRouter();
 
   const load = useCallback(async () => {
@@ -34,10 +38,19 @@ export function PortalHome({ employee }: PortalHomeProps) {
     setInvoices(await res.json());
   }, [router]);
 
+  const loadTickets = useCallback(async () => {
+    const res = await fetch("/api/portal/chamados", { cache: "no-store" });
+    if (res.status === 401) return router.replace("/portal/entrar");
+    if (!res.ok) return setTicketsError(true);
+    setTicketsError(false);
+    setTickets(await res.json());
+  }, [router]);
+
   useEffect(() => {
     // Busca dos dados ao abrir o portal.
     load().catch(() => setLoadError(true));
-  }, [load]);
+    loadTickets().catch(() => setTicketsError(true));
+  }, [load, loadTickets]);
 
   async function logout() {
     await fetch("/api/portal/logout", { method: "POST" }).catch(() => undefined);
@@ -46,6 +59,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
 
   const firstName = employee.name.trim().split(/\s+/)[0];
   const pending = invoices?.filter((i) => i.status === "enviada").length ?? 0;
+  const openTickets = tickets?.filter((t) => t.status !== "resolvido").length ?? 0;
   const who = [employee.role, employee.department].filter(Boolean).join(" · ") || undefined;
 
   if (view === "perfil") {
@@ -59,6 +73,21 @@ export function PortalHome({ employee }: PortalHomeProps) {
         hideBand
       >
         <PortalProfile />
+      </PortalShell>
+    );
+  }
+
+  if (view === "chamado") {
+    return (
+      <PortalShell
+        employee={employee}
+        view={view}
+        onNavigate={setView}
+        onLogout={logout}
+        title="Chamado de T.I."
+        subtitle="Problema com computador, e-mail, acesso ou sistema? Abra um chamado: a T.I. recebe na hora e você acompanha aqui."
+      >
+        <PortalTickets tickets={tickets} loadError={ticketsError} onSent={loadTickets} />
       </PortalShell>
     );
   }
@@ -109,6 +138,24 @@ export function PortalHome({ employee }: PortalHomeProps) {
                 {employee.contractType === "PJ" ? "PDF e XML da nota do mês" : "Para quem presta serviço como PJ"}
               </span>
             </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("chamado")}
+            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
+              <IconLaptop className="h-5 w-5" />
+            </span>
+            <span className="flex flex-1 flex-col gap-0.5 leading-tight">
+              <span className="text-[15px] font-bold text-ink">Chamado de T.I.</span>
+              <span className="text-xs text-muted">
+                {openTickets > 0
+                  ? `${openTickets} ${openTickets === 1 ? "chamado em aberto" : "chamados em aberto"}`
+                  : "Computador, e-mail, acessos e sistemas"}
+              </span>
+            </span>
+            <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
           </button>
           <button
             type="button"

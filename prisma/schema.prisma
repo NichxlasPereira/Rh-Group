@@ -84,6 +84,7 @@ model Employee {
   documents   EmployeeDocument[]
   portal      PortalAccount?
   invoices    ServiceInvoice[]
+  itTickets   ItTicket[]
   startKits   StartKitRequest[]
   serviceGaps     ServiceGap[]
   serviceClosings ServiceClosing[]
@@ -154,6 +155,45 @@ model ServiceInvoiceFile {
   createdAt  DateTime       @default(now())
 
   @@index([invoiceId])
+}
+
+// Chamado de T.I. aberto pelo colaborador no portal. Quem cuida da T.I. recebe
+// uma mensagem direta no Slack e atualiza a situação no RHGroup.
+model ItTicket {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  category    String // ver IT_CATEGORIES em src/lib/itTickets.ts
+  urgency     String    @default("media") // "baixa" | "media" | "alta"
+  subject     String
+  description String
+  status      String    @default("aberto") // "aberto" | "andamento" | "resolvido"
+  response    String? // resposta da T.I., que o colaborador vê no portal
+  handledBy   String? // quem atualizou por último no RHGroup
+  handledAt   DateTime?
+  resolvedAt  DateTime?
+  slackError  String? // por que o aviso no Slack não saiu (aparece no RHGroup)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  files ItTicketFile[]
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+// Print ou PDF anexado ao chamado. O arquivo fica na pasta "chamados" do volume.
+model ItTicketFile {
+  id         String   @id @default(cuid())
+  ticketId   String
+  ticket     ItTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  fileName   String
+  mimeType   String
+  size       Int
+  storedName String   @unique
+  createdAt  DateTime @default(now())
+
+  @@index([ticketId])
 }
 
 /** Quem pediu para ver os dados pessoais completos de um colaborador (LGPD). */

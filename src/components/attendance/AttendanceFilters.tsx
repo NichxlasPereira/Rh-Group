@@ -16,6 +16,7 @@ export type AttendanceTabKey =
   | "admissoes"
   | "offboarding"
   | "notas"
+  | "chamados"
   | "acessos";
 
 export const ALL_MONTHS = "todos";

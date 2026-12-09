@@ -51,4 +51,5 @@ next-env.d.ts
 /prisma/empresas
 /prisma/notas
 /prisma/prestadores
+/prisma/chamados
 

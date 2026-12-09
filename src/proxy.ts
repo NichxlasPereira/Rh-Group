@@ -64,6 +64,7 @@ function isFrequenciaPath(p: string): boolean {
     under("/api/admission-files") ||
     under("/api/employee-documents") ||
     under("/api/notas") ||
+    under("/api/chamados") ||
     under("/api/prestadores")
   );
 }
