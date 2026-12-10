@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { INVOICE_STATUS_LABEL, InvoiceStatus, ServiceInvoice, competenceLabel, formatCents } from "@/lib/invoices";
 import { formatDateBR } from "@/lib/format";
 import { formatFileSize } from "@/lib/attendance";
-import { IconChevronRight, IconFile, IconLaptop, IconPaperclip, IconUser } from "../icons";
+import { IconChevronRight, IconFile, IconLaptop, IconPaperclip, IconSchool, IconUser } from "../icons";
 import { ItTicket } from "@/lib/itTickets";
 import { PortalInvoiceForm } from "./PortalInvoiceForm";
 import { PortalProfile } from "./PortalProfile";
 import { PortalTickets } from "./PortalTickets";
+import { PortalTrainings } from "./PortalTrainings";
 import { PORTAL_SOON, PortalShell, PortalView } from "./PortalShell";
 
 interface PortalHomeProps {
@@ -73,6 +74,21 @@ export function PortalHome({ employee }: PortalHomeProps) {
         hideBand
       >
         <PortalProfile />
+      </PortalShell>
+    );
+  }
+
+  if (view === "treinamentos") {
+    return (
+      <PortalShell
+        employee={employee}
+        view={view}
+        onNavigate={setView}
+        onLogout={logout}
+        title="Meus treinamentos"
+        subtitle="Os treinamentos indicados para você, o andamento de cada um e os certificados dos que concluir."
+      >
+        <PortalTrainings />
       </PortalShell>
     );
   }
@@ -154,6 +170,20 @@ export function PortalHome({ employee }: PortalHomeProps) {
                   ? `${openTickets} ${openTickets === 1 ? "chamado em aberto" : "chamados em aberto"}`
                   : "Computador, e-mail, acessos e sistemas"}
               </span>
+            </span>
+            <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("treinamentos")}
+            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
+              <IconSchool className="h-5 w-5" />
+            </span>
+            <span className="flex flex-1 flex-col gap-0.5 leading-tight">
+              <span className="text-[15px] font-bold text-ink">Meus treinamentos</span>
+              <span className="text-xs text-muted">Andamento e certificados</span>
             </span>
             <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
           </button>
