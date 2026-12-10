@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconArrowDownTray, IconSchool } from "../icons";
+import { IconArrowDownTray, IconCheckCircle, IconHourglass, IconParty, IconRibbon, IconSchool, IconTrendUp } from "../icons";
 import { formatDateBR } from "@/lib/format";
 import {
   TRAINING_STATUS_LABEL,
   Training,
+  TrainingRanking,
+  TrainingRankingEntry,
   TrainingStatus,
   TrainingsResponse,
 } from "@/lib/trainings";
@@ -70,41 +72,158 @@ export function PortalTrainings() {
       </div>
     );
   }
-  if (!data.connected || data.trainings.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-[16px] border border-dashed border-border-strong px-6 py-10 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-surface-2 text-ink">
-          <IconSchool className="h-6 w-6" />
-        </span>
-        <p className="text-[15px] font-bold text-ink">
-          {data.connected
-            ? "Nenhum treinamento para você ainda"
-            : "Em breve, seus treinamentos aqui"}
-        </p>
-        <p className="max-w-md text-sm leading-relaxed text-muted">
-          {data.connected
-            ? "Quando o RH indicar um treinamento, ele aparece aqui com o prazo e o link para fazer."
-            : "Aqui você vai ver os treinamentos indicados para você, acompanhar o andamento e baixar os certificados dos que concluir."}
-        </p>
-      </div>
-    );
-  }
-
   const pending = data.trainings.filter((t) => t.status !== "concluido");
   const done = data.trainings.filter((t) => t.status === "concluido");
   return (
-    <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start">
-      <TrainingList
-        title="Para fazer"
-        empty="Nada pendente. Bom trabalho!"
-        items={pending}
-      />
-      <TrainingList
-        title="Concluídos"
-        empty="Os treinamentos concluídos e os certificados aparecem aqui."
-        items={done}
-      />
+    <div className="flex flex-col gap-6">
+      <TrainingDashboard data={data} />
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+        {!data.connected || data.trainings.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-[16px] border border-dashed border-border-strong px-6 py-10 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-surface-2 text-ink">
+              <IconSchool className="h-6 w-6" />
+            </span>
+            <p className="text-[15px] font-bold text-ink">
+              {data.connected ? "Nenhum treinamento para você ainda" : "Em breve, seus treinamentos aqui"}
+            </p>
+            <p className="max-w-md text-sm leading-relaxed text-muted">
+              {data.connected
+                ? "Quando o RH indicar um treinamento, ele aparece aqui com o prazo e o link para fazer."
+                : "Aqui você vai ver os treinamentos indicados para você, acompanhar o andamento e baixar os certificados dos que concluir."}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-8">
+            <TrainingList title="Para fazer" empty="Nada pendente. Bom trabalho!" items={pending} />
+            <TrainingList
+              title="Concluídos"
+              empty="Os treinamentos concluídos e os certificados aparecem aqui."
+              items={done}
+            />
+          </div>
+        )}
+        <RankingCard ranking={data.ranking} />
+      </div>
     </div>
+  );
+}
+
+const hoursLabel = (h: number) => `${h.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
+const tileClass = "flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4";
+
+/** Painel: horas concluídas, certificados, concluídos e em andamento. */
+function TrainingDashboard({ data }: { data: TrainingsResponse }) {
+  const s = data.stats;
+  const off = !data.connected;
+  const tiles = [
+    { label: "Horas concluídas", icon: IconHourglass, value: hoursLabel(s.hoursCompleted), detail: "carga horária dos concluídos" },
+    { label: "Certificados", icon: IconRibbon, value: String(s.certificates), detail: s.certificates === 1 ? "certificado obtido" : "certificados obtidos" },
+    { label: "Concluídos", icon: IconCheckCircle, value: String(s.completed), detail: s.completed === 1 ? "treinamento" : "treinamentos" },
+    { label: "Em andamento", icon: IconTrendUp, value: String(s.inProgress), detail: s.notStarted ? `${s.notStarted} não ${s.notStarted === 1 ? "iniciado" : "iniciados"}` : "nenhum parado" },
+  ];
+  return (
+    <section aria-label="Meus números" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className={tileClass}>
+          <span className="flex items-center justify-between gap-2 text-[12.5px] font-semibold text-muted">
+            {t.label}
+            <t.icon className="h-4 w-4 shrink-0" />
+          </span>
+          <span className="font-display text-[28px] font-bold leading-none tabular-nums text-ink">{off ? "—" : t.value}</span>
+          <span className="truncate text-xs text-muted">{off ? "em breve" : t.detail}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+const MEDAL = ["bg-[#d4a017] text-white", "bg-[#9aa3ad] text-white", "bg-[#b06a3b] text-white"];
+
+/** Ranking de quem mais concluiu horas de treinamento. */
+function RankingCard({ ranking }: { ranking: TrainingRanking | null }) {
+  const best = ranking?.top[0]?.hours ?? 0;
+  return (
+    <section aria-label="Ranking de treinamentos" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="font-display text-[15px] font-semibold uppercase tracking-[0.08em] text-ink">Ranking</h2>
+          <p className="text-xs text-muted">Quem mais concluiu horas de treinamento</p>
+        </div>
+        <IconParty className="h-5 w-5 shrink-0 text-muted" />
+      </div>
+      {!ranking ? (
+        <p className="rounded-[12px] border border-dashed border-border-strong px-4 py-6 text-center text-sm text-muted">
+          O ranking aparece aqui quando o sistema de treinamentos estiver ligado.
+        </p>
+      ) : ranking.top.length === 0 ? (
+        <p className="rounded-[12px] border border-dashed border-border-strong px-4 py-6 text-center text-sm text-muted">
+          Ninguém concluiu um treinamento ainda. Que tal ser a primeira pessoa do ranking?
+        </p>
+      ) : (
+        <>
+          <ol className="flex flex-col gap-1">
+            {ranking.top.map((e) => (
+              <RankingRow key={`${e.position}-${e.name}`} entry={e} best={best} />
+            ))}
+          </ol>
+          {ranking.mine ? (
+            <>
+              <span aria-hidden="true" className="text-center text-xs text-muted">· · ·</span>
+              <ol>
+                <RankingRow entry={ranking.mine} best={best} />
+              </ol>
+            </>
+          ) : (
+            !ranking.top.some((e) => e.me) && (
+              <p className="text-xs text-muted">Conclua um treinamento para entrar no ranking.</p>
+            )
+          )}
+          <p className="text-[11px] text-muted">
+            {ranking.participants} {ranking.participants === 1 ? "pessoa já concluiu" : "pessoas já concluíram"} algum treinamento.
+            Empate: mais treinamentos concluídos, depois mais certificados.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function RankingRow({ entry: e, best }: { entry: TrainingRankingEntry; best: number }) {
+  const width = best > 0 ? Math.max(4, Math.round((e.hours / best) * 100)) : 0;
+  return (
+    <li
+      aria-current={e.me ? "true" : undefined}
+      className={`flex items-center gap-3 rounded-[10px] px-2 py-2 ${e.me ? "bg-accent-soft" : ""}`}
+    >
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+          MEDAL[e.position - 1] ?? "bg-surface-2 text-ink"
+        }`}
+      >
+        {e.position}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-[13.5px] font-bold text-ink">
+            {e.name}
+            {e.me && <span className="ml-1.5 text-[11px] font-bold text-accent-strong">você</span>}
+          </span>
+          <span className="shrink-0 font-mono text-xs tabular-nums text-ink">{hoursLabel(e.hours)}</span>
+        </span>
+        <span className="h-1 overflow-hidden rounded-full bg-surface-2">
+          <span className="block h-full rounded-full bg-accent" style={{ width: `${width}%` }} />
+        </span>
+        <span className="truncate text-[11px] text-muted">
+          {[
+            e.company,
+            `${e.completed} ${e.completed === 1 ? "concluído" : "concluídos"}`,
+            e.certificates ? `${e.certificates} ${e.certificates === 1 ? "certificado" : "certificados"}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </span>
+    </li>
   );
 }
 
