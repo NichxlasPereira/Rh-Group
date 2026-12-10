@@ -276,6 +276,7 @@ export const IconCake = strokeIcon(
 );
 export const IconChevronLeft = strokeIcon("M15 6l-6 6 6 6");
 export const IconCopy = strokeIcon("M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1");
+export const IconHome = strokeIcon("M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z");
 export const IconCamera = strokeIcon("M4 8a1 1 0 0 1 1-1h3l1.5-2h5L16 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z");
 export const IconBriefcase = strokeIcon("M4 8h16v11H4zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M4 13h16");
 export const IconEyeOff = strokeIcon("M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6-.4.9-1.3 2.2-2.6 3.4M6.6 6.6C4.6 7.9 3.2 9.8 2.5 12c1 2 4.5 6 9.5 6 1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2");
@@ -317,3 +318,5 @@ export const IconPhone = strokeIcon(
 export const IconCollapse = strokeIcon("M3 12h6M6.5 9l2.5 3-2.5 3M21 12h-6M17.5 9 15 12l2.5 3");
 export const IconDots = strokeIcon("M5 12h.01M12 12h.01M19 12h.01");
 export const IconCheck = strokeIcon("M5 12.5l4.5 4.5L19 7.5");
+export const IconUser = strokeIcon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1.4-3.6 4.2-5.5 7.5-5.5s6.1 1.9 7.5 5.5");
+export const IconLaptop = strokeIcon("M5 6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5V15H5V6.5zM3 15h18l-1 3.2a1 1 0 0 1-1 .8H5a1 1 0 0 1-1-.8L3 15zM10.5 17h3");

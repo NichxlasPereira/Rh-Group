@@ -49,5 +49,7 @@ next-env.d.ts
 /prisma/admissoes
 /prisma/colaboradores
 /prisma/empresas
+/prisma/notas
 /prisma/prestadores
+/prisma/chamados
 

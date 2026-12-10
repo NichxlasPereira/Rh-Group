@@ -4,7 +4,19 @@ import { OCCURRENCE_LABEL, OCCURRENCE_TYPES, OccurrenceType, monthKeyLabel } fro
 import { IconSearch } from "../icons";
 import { Select } from "../Select";
 
-export type AttendanceTabKey = "mural" | "calendario" | "ocorrencias" | "colaboradores" | "prestadores" | "aniversariantes" | "relatorios" | "selecao" | "admissoes" | "offboarding" | "acessos";
+export type AttendanceTabKey =
+  | "mural"
+  | "calendario"
+  | "ocorrencias"
+  | "colaboradores"
+  | "prestadores"
+  | "aniversariantes"
+  | "relatorios"
+  | "selecao"
+  | "admissoes"
+  | "offboarding"
+  | "notas"
+  | "acessos";
 
 export const ALL_MONTHS = "todos";
 

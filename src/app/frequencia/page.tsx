@@ -14,6 +14,7 @@ import {
   IconBriefcase,
   IconCamera,
   IconChart,
+  IconFile,
   IconKey,
   IconCalendar,
   IconLayoutDashboard,
@@ -79,6 +80,8 @@ import { Birthday, isBirthdayOn } from "@/lib/birthdays";
 import { endOtherModuleSession, redirectIfSessionExpired } from "@/lib/sessionClient";
 import { AccessPanel, ChangeOwnPasswordModal } from "@/components/attendance/AccessPanel";
 import { AdmissionsPanel } from "@/components/admission/AdmissionsPanel";
+import { InvoicesPanel } from "@/components/attendance/InvoicesPanel";
+import { ServiceInvoiceRow } from "@/lib/invoices";
 import { EmployeeProfile } from "@/components/attendance/EmployeeProfile";
 import { SkeletonRows } from "@/components/attendance/formControls";
 import {
@@ -119,6 +122,10 @@ const SECTION_COPY: Record<AttendanceTabKey, { title: string; description: strin
   admissoes: {
     title: "Onboarding",
     description: "Admissões digitais: dados, documentos e termos assinados pelo candidato.",
+  },
+  notas: {
+    title: "Notas fiscais",
+    description: "Notas de serviço que os colaboradores PJ enviam pelo portal do colaborador.",
   },
   selecao: {
     title: "Processos seletivos",
@@ -196,6 +203,7 @@ export default function FrequenciaPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
   const [birthdays, setBirthdays] = useState<Birthday[]>([]);
+  const [invoices, setInvoices] = useState<ServiceInvoiceRow[] | null>(null);
 
   const [occurrenceModalOpen, setOccurrenceModalOpen] = useState(false);
   const [editingOccurrence, setEditingOccurrence] = useState<Occurrence | null>(null);
@@ -299,6 +307,13 @@ export default function FrequenciaPage() {
     setBirthdays(await res.json());
   }, []);
 
+  // Notas fiscais enviadas pelo portal do colaborador.
+  const fetchInvoices = useCallback(async () => {
+    const res = await fetch("/api/notas");
+    if (sessionExpired(res) || !res.ok) return;
+    setInvoices(await res.json());
+  }, []);
+
   useEffect(() => {
     setLoading(true);
     Promise.all([
@@ -309,9 +324,12 @@ export default function FrequenciaPage() {
       fetchCompanies(),
       fetchAreas(),
       fetchBirthdays(),
+      fetchInvoices(),
     ]).finally(() => setLoading(false));
     endOtherModuleSession("frequencia");
-  }, [fetchEmployees, fetchOccurrences, fetchMe, fetchAdmissions, fetchCompanies, fetchAreas, fetchBirthdays]);
+  }, [fetchEmployees, fetchOccurrences, fetchMe, fetchAdmissions, fetchCompanies, fetchAreas, fetchBirthdays, fetchInvoices]);
+
+  const invoicesToReview = useMemo(() => invoices?.filter((i) => i.status === "enviada").length ?? 0, [invoices]);
 
   // Onboardings: indicador do topo e contador de documentos para analisar na barra lateral.
   const onboardingSummary = useMemo(() => {
@@ -344,10 +362,11 @@ export default function FrequenciaPage() {
       { key: "selecao", label: "Seleção", icon: IconFunnel, badge: selecaoAttention },
       { key: "admissoes", label: "Onboarding", icon: IconUserPlus, badge: onboardingSummary?.toReview },
       { key: "offboarding", label: "Offboarding", icon: IconUserMinus, badge: offboardingsPending },
+      { key: "notas", label: "Notas fiscais", icon: IconFile, badge: invoicesToReview },
       { key: "relatorios", label: "Relatórios", icon: IconChart },
     ];
     return list;
-  }, [onboardingSummary, birthdaysToday, providersAttention, offboardingsPending, selecaoAttention]);
+  }, [onboardingSummary, birthdaysToday, invoicesToReview, providersAttention, offboardingsPending, selecaoAttention]);
 
   // Configurações (administradores), no menu da conta: Acessos e os kits do Slack
   // (onboarding: kit de boas-vindas; offboarding: pedidos de desligamento).
@@ -768,7 +787,7 @@ export default function FrequenciaPage() {
           Nova vaga
         </Button>
       </>
-    ) : tab === "acessos" ? null : tab === "calendario" ? (
+    ) : tab === "acessos" || tab === "notas" ? null : tab === "calendario" ? (
       <>
         {me?.role === "admin" && (
           <Button
@@ -898,6 +917,8 @@ export default function FrequenciaPage() {
             }}
             onDeleteOccurrence={setDeletingOccurrence}
           />
+        ) : tab === "notas" ? (
+          <InvoicesPanel invoices={invoices} onChanged={fetchInvoices} />
         ) : tab === "calendario" ? (
           <CalendarPanel
             events={calendarEvents}

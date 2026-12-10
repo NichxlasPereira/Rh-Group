@@ -82,12 +82,119 @@ model Employee {
   occurrences AttendanceOccurrence[]
   dataViews   EmployeeDataView[]
   documents   EmployeeDocument[]
+  portal      PortalAccount?
+  invoices    ServiceInvoice[]
+  itTickets   ItTicket[]
   startKits   StartKitRequest[]
   serviceGaps     ServiceGap[]
   serviceClosings ServiceClosing[]
 
   @@index([name])
   @@index([managerId])
+}
+
+// Portal do colaborador: a pessoa entra com o e-mail corporativo da ficha e
+// uma senha que ela mesma cria pelo convite gerado pelo RH.
+model PortalAccount {
+  id              String    @id @default(cuid())
+  employeeId      String    @unique
+  employee        Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  passwordHash    String?
+  // Convite de primeiro acesso (ou para trocar a senha): o banco guarda só o hash.
+  inviteTokenHash String?   @unique
+  inviteExpiresAt DateTime?
+  invitedBy       String?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions PortalSession[]
+}
+
+model PortalSession {
+  id        String        @id // sha256 do token do cookie
+  accountId String
+  account   PortalAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime      @default(now())
+
+  @@index([accountId])
+}
+
+// Nota fiscal de serviço enviada pelo colaborador PJ pelo portal; o RH confere.
+model ServiceInvoice {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  competence  String // "AAAA-MM"
+  number      String?
+  amountCents Int?
+  notes       String?
+  status      String    @default("enviada") // "enviada" | "recebida" | "recusada"
+  reviewNote  String?
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  files ServiceInvoiceFile[]
+
+  @@index([employeeId])
+  @@index([competence])
+}
+
+// PDF ou XML da nota. O arquivo fica na pasta "notas" do volume.
+model ServiceInvoiceFile {
+  id         String         @id @default(cuid())
+  invoiceId  String
+  invoice    ServiceInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  fileName   String
+  mimeType   String
+  size       Int
+  storedName String         @unique
+  createdAt  DateTime       @default(now())
+
+  @@index([invoiceId])
+}
+
+// Chamado de T.I. aberto pelo colaborador no portal. Quem cuida da T.I. recebe
+// uma mensagem direta no Slack e atualiza a situação pelos botões da mensagem.
+model ItTicket {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  category    String // ver IT_CATEGORIES em src/lib/itTickets.ts
+  urgency     String    @default("media") // "baixa" | "media" | "alta"
+  subject     String
+  description String
+  status      String    @default("aberto") // "aberto" | "andamento" | "resolvido"
+  response    String? // resposta da T.I., que o colaborador vê no portal
+  handledBy   String? // quem atualizou por último no RHGroup
+  handledAt   DateTime?
+  resolvedAt  DateTime?
+  slackError  String? // por que o aviso no Slack não saiu
+  slackMessages String? // JSON [{channel, ts}]: as mensagens do chamado, para atualizar ao mudar a situação
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  files ItTicketFile[]
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+// Print ou PDF anexado ao chamado. O arquivo fica na pasta "chamados" do volume.
+model ItTicketFile {
+  id         String   @id @default(cuid())
+  ticketId   String
+  ticket     ItTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  fileName   String
+  mimeType   String
+  size       Int
+  storedName String   @unique
+  createdAt  DateTime @default(now())
+
+  @@index([ticketId])
 }
 
 /** Quem pediu para ver os dados pessoais completos de um colaborador (LGPD). */

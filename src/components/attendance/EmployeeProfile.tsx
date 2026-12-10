@@ -14,6 +14,7 @@ import { StartKitCard } from "./StartKitCard";
 import { ServiceCard } from "./ServiceCard";
 import { OccurrencesTable } from "./OccurrencesTable";
 import { EmployeeDocuments, UploadedDocument } from "./EmployeeDocuments";
+import { PortalAccessCard } from "./PortalAccessCard";
 import { ContractingCompanyInfo, DocumentStatus, isGroupSector, sectorName } from "@/lib/admission";
 import { Employee, Occurrence, formatDuration, formatFileSize, minutesBetween, occurrenceDays } from "@/lib/attendance";
 import { formatDateBR } from "@/lib/format";
@@ -65,7 +66,7 @@ type ProfileTab = "resumo" | "documentos" | "ocorrencias" | "historico";
 const DAY = 86_400_000;
 
 /** Dias úteis (seg. a sex.) entre duas datas, inclusive. Não desconta feriados. */
-function workdaysBetween(from: Date, to: Date): number {
+export function workdaysBetween(from: Date, to: Date): number {
   let count = 0;
   const day = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
   const end = Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate());
@@ -88,7 +89,7 @@ function absentDaysInYear(occurrences: Occurrence[], year: number): number {
 }
 
 /** "1 ano e 3 meses", "11 meses", "20 dias". */
-function tenure(start: string): string {
+export function tenure(start: string): string {
   const from = new Date(start);
   const now = new Date();
   let months = (now.getFullYear() - from.getFullYear()) * 12 + (now.getMonth() - from.getMonth());
@@ -103,12 +104,12 @@ function tenure(start: string): string {
   return parts.filter(Boolean).join(" e ");
 }
 
-function initials(name: string): string {
+export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-function ageFrom(birth: string): number | null {
+export function ageFrom(birth: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) return null;
   const [y, m, d] = birth.split("-").map(Number);
   const now = new Date();
@@ -117,7 +118,7 @@ function ageFrom(birth: string): number | null {
   return age;
 }
 
-const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 interface EmployeeProfileProps {
   employeeId: string;
@@ -660,6 +661,8 @@ export function EmployeeProfile({
               </button>
             </Card>
 
+            <PortalAccessCard employeeId={employee.id} active={employee.active} />
+
             <Card
               title="Documentos"
               action={{ label: admission || uploaded.length ? "Ver todos" : "Enviar", onClick: () => setTab("documentos") }}
@@ -751,7 +754,7 @@ export function profileBrand(companies: ContractingCompanyInfo[], department: st
 }
 
 /** Cartão que recolhe para cima e abre para baixo (sanfona). */
-function CollapsibleCard({
+export function CollapsibleCard({
   title,
   summary,
   open,
@@ -800,7 +803,7 @@ function CollapsibleCard({
   );
 }
 
-function Card({
+export function Card({
   title,
   badge,
   action,
@@ -831,7 +834,7 @@ function Card({
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+export function Legend({ color, label }: { color: string; label: string }) {
   return (
     <span className="flex items-center gap-1.5">
       <span className={`h-2.5 w-2.5 rounded-[2px] ${color}`} aria-hidden="true" />
@@ -840,7 +843,7 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+export function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3 text-[13px]">
       <dt className="text-muted">{label}</dt>
@@ -849,7 +852,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Timeline({ events }: { events: { when: string; title: string; detail: string }[] }) {
+export function Timeline({ events }: { events: { when: string; title: string; detail: string }[] }) {
   return (
     <ol className="flex flex-col">
       {events.map((e, i) => (
