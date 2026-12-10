@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { INVOICE_STATUS_LABEL, InvoiceStatus, ServiceInvoice, competenceLabel, formatCents } from "@/lib/invoices";
 import { formatDateBR } from "@/lib/format";
 import { formatFileSize } from "@/lib/attendance";
-import { IconBuildings, IconChevronRight, IconFile, IconLaptop, IconPaperclip, IconSchool, IconUser } from "../icons";
+import { IconBuildings, IconChevronRight, IconDumbbell, IconFile, IconLaptop, IconPaperclip, IconSchool, IconUser } from "../icons";
 import { ItTicket } from "@/lib/itTickets";
 import { PortalInvoiceForm } from "./PortalInvoiceForm";
 import { PortalProfile } from "./PortalProfile";
 import { PortalTickets } from "./PortalTickets";
 import { PortalTrainings } from "./PortalTrainings";
 import { PortalCompanies } from "./PortalCompanies";
+import { PortalBenefits } from "./PortalBenefits";
 import { PORTAL_SOON, PortalShell, PortalView } from "./PortalShell";
 
 interface PortalHomeProps {
@@ -75,6 +76,21 @@ export function PortalHome({ employee }: PortalHomeProps) {
         hideBand
       >
         <PortalProfile />
+      </PortalShell>
+    );
+  }
+
+  if (view === "acesso") {
+    return (
+      <PortalShell
+        employee={employee}
+        view={view}
+        onNavigate={setView}
+        onLogout={logout}
+        title="Acesso"
+        subtitle="Benefícios que você acessa como colaborador: como ativar e onde usar."
+      >
+        <PortalBenefits />
       </PortalShell>
     );
   }
@@ -200,6 +216,20 @@ export function PortalHome({ employee }: PortalHomeProps) {
             <span className="flex flex-1 flex-col gap-0.5 leading-tight">
               <span className="text-[15px] font-bold text-ink">Meus treinamentos</span>
               <span className="text-xs text-muted">Andamento e certificados</span>
+            </span>
+            <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("acesso")}
+            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
+              <IconDumbbell className="h-5 w-5" />
+            </span>
+            <span className="flex flex-1 flex-col gap-0.5 leading-tight">
+              <span className="text-[15px] font-bold text-ink">Acesso</span>
+              <span className="text-xs text-muted">TotalPass: academias e bem-estar</span>
             </span>
             <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
           </button>
