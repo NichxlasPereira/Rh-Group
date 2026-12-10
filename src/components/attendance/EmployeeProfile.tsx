@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { IconCalendarPlus, IconChevronDown, IconEdit, IconFile, IconPaperclip, IconUserMinus, IconUserPlus } from "../icons";
+import { AgreementDownloadModal } from "./AgreementDownloadModal";
 import { BrandDot } from "../brand";
 import { ProfileBand, ProfileBrand } from "./ProfileBand";
 import { ProfileActions } from "./ProfileActions";
@@ -157,6 +158,7 @@ export function EmployeeProfile({
 }: EmployeeProfileProps) {
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [tab, setTab] = useState<ProfileTab>("resumo");
+  const [agreementsOpen, setAgreementsOpen] = useState(false);
   const [revealing, setRevealing] = useState(false);
   // Ficha cadastral recolhida ou aberta; a escolha fica guardada neste navegador.
   const [recordOpen, setRecordOpen] = useState(() => {
@@ -442,6 +444,7 @@ export function EmployeeProfile({
                 ? [{ label: "Registrar ocorrência", icon: <IconCalendarPlus className="h-4 w-4" />, onClick: () => onRegister(employee) }]
                 : []),
               { label: "Editar ficha", icon: <IconEdit className="h-4 w-4" />, onClick: () => onEdit(employee) },
+              { label: "Gerar termos preenchidos", icon: <IconFile className="h-4 w-4" />, onClick: () => setAgreementsOpen(true) },
               employee.active
                 ? {
                     label: pj ? "Encerrar contrato" : "Desligar",
@@ -723,6 +726,14 @@ export function EmployeeProfile({
           <Timeline events={events} />
         </Card>
       )}
+
+      <AgreementDownloadModal
+        key={employee.id}
+        open={agreementsOpen}
+        onClose={() => setAgreementsOpen(false)}
+        employee={employee}
+        companies={companies}
+      />
     </div>
   );
 }
