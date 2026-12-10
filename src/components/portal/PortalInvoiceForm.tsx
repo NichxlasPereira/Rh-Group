@@ -64,7 +64,7 @@ export function PortalInvoiceForm({ onCancel, onSent }: { onCancel: () => void; 
         setErrors({ form: body.error || "Não foi possível enviar a nota." });
         return;
       }
-      toast.success("Nota enviada ao RH.");
+      toast.success("Nota enviada ao financeiro.");
       onSent();
     } catch {
       setErrors({ form: "Sem conexão. Tente de novo." });
@@ -183,7 +183,7 @@ export function PortalInvoiceForm({ onCancel, onSent }: { onCancel: () => void; 
           Cancelar
         </Button>
         <Button type="submit" disabled={submitting} className="h-12 w-full !rounded-[12px] text-[15px] lg:h-auto lg:w-auto lg:!rounded-full lg:text-sm">
-          {submitting ? "Enviando..." : "Enviar nota ao RH"}
+          {submitting ? "Enviando..." : "Enviar para o financeiro"}
         </Button>
       </footer>
     </form>
