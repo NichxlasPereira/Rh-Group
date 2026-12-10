@@ -173,7 +173,15 @@ export function RhShell<K extends string>({
       pillMoves && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto";
     // Só a lista rola (nunca a página). No topo a lista é quem rola; no lateral, a nav em volta.
     if (topMenu) {
-      list.scrollTo({ left: el.offsetLeft - (list.clientWidth - el.offsetWidth) / 2, behavior });
+      // Só rola se o escolhido (com o nome embaixo, que é mais largo que o ícone) estiver fora da
+      // vista; centralizar sempre empurrava os primeiros ícones para fora mesmo com espaço de sobra.
+      const label = el.querySelector<HTMLElement>(".rh-dock-nome");
+      const pad = Math.max(8, ((label?.offsetWidth ?? 0) - el.offsetWidth) / 2 + 8);
+      const left = el.offsetLeft - pad;
+      const right = el.offsetLeft + el.offsetWidth + pad;
+      // De uma vez: a animação da caixinha mexe na lista a cada quadro e cortava a rolagem suave no meio.
+      if (left < list.scrollLeft) list.scrollTo({ left: left < 32 ? 0 : left });
+      else if (right > list.scrollLeft + list.clientWidth) list.scrollTo({ left: right - list.clientWidth });
       return;
     }
     const nav = list.parentElement;
@@ -256,7 +264,7 @@ export function RhShell<K extends string>({
             <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-brand ring-2 ring-surface" />
           )}
         </span>
-                <span className="rh-dock-nome pointer-events-none absolute bottom-0 left-1/2 -ml-[80px] flex w-[160px] justify-center whitespace-nowrap font-display text-[10px] font-medium uppercase leading-[13px] tracking-[0.18em] text-ink">
+                <span className="rh-dock-nome pointer-events-none absolute bottom-0 left-1/2 w-max -translate-x-1/2 whitespace-nowrap font-display text-[10px] font-medium uppercase leading-[13px] tracking-[0.18em] text-ink">
           {s.label}
         </span>
       </button>
@@ -326,7 +334,7 @@ export function RhShell<K extends string>({
             <div
               ref={topListRef}
               data-anima={pillMoves ? "" : undefined}
-              className="relative flex overflow-x-auto overflow-y-hidden px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="relative flex overflow-x-auto overflow-y-hidden px-6 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {topButtons}
             </div>
