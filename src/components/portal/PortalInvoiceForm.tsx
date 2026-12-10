@@ -17,7 +17,7 @@ import {
   recentCompetences,
 } from "@/lib/invoices";
 
-/** Envio da nota fiscal: mês, arquivos e, se quiser, número, valor e recado ao RH. */
+/** Envio da nota fiscal: mês, arquivos e, se quiser, número, valor e recado ao financeiro. */
 export function PortalInvoiceForm({ onCancel, onSent }: { onCancel: () => void; onSent: () => void }) {
   const [competence, setCompetence] = useState(defaultCompetence());
   const [files, setFiles] = useState<File[]>([]);
@@ -164,7 +164,7 @@ export function PortalInvoiceForm({ onCancel, onSent }: { onCancel: () => void; 
           </Field>
         </div>
 
-        <Field label="Recado para o RH (opcional)">
+        <Field label="Recado para o financeiro (opcional)">
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

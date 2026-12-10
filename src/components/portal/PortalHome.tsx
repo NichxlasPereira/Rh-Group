@@ -116,7 +116,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
         onNavigate={setView}
         onLogout={logout}
         title="Nota fiscal"
-        subtitle="PDF e XML da nota do mês. O RH confere e você acompanha a situação aqui."
+        subtitle="PDF e XML da nota do mês. O financeiro confere e você acompanha a situação aqui."
       >
         <PortalInvoiceForm
           onCancel={() => setView("inicio")}
@@ -221,7 +221,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
             Minhas notas
             {pending > 0 && (
               <span className="font-sans text-xs font-semibold normal-case tracking-normal text-muted">
-                {pending} aguardando o RH
+                {pending} aguardando o financeiro
               </span>
             )}
           </h2>
@@ -252,7 +252,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
                       </span>
                     </span>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[inv.status]}`}>
-                      {INVOICE_STATUS_LABEL[inv.status]}
+                      {inv.status === "enviada" ? "Aguardando financeiro" : INVOICE_STATUS_LABEL[inv.status]}
                     </span>
                   </div>
                   {inv.status === "recusada" && inv.reviewNote && (
