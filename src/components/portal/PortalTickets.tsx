@@ -36,7 +36,7 @@ interface PortalTicketsProps {
   onSent: () => Promise<void> | void;
 }
 
-/** Chamado de T.I.: o formulário para abrir e, ao lado, os chamados da pessoa com a situação e a resposta. */
+/** HelpDesk (chamados de T.I.): o formulário para abrir e, ao lado, os chamados da pessoa com a situação e a resposta. */
 export function PortalTickets({ tickets, loadError, onSent }: PortalTicketsProps) {
   return (
     <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">

@@ -1,15 +1,16 @@
 "use client";
 
 import { RhShell, RhSection } from "../attendance/RhShell";
-import { IconCalendarPlus, IconClock, IconFile, IconHome, IconLaptop, IconMedical, IconSchool, IconUser } from "../icons";
+import { IconBuildings, IconCalendarPlus, IconClock, IconFile, IconHome, IconLaptop, IconMedical, IconSchool, IconUser } from "../icons";
 
-export type PortalView = "inicio" | "nota" | "chamado" | "treinamentos" | "perfil";
+export type PortalView = "inicio" | "nota" | "chamado" | "treinamentos" | "empresas" | "perfil";
 
 const SECTIONS: RhSection<PortalView>[] = [
   { key: "inicio", label: "Início", icon: IconHome },
   { key: "nota", label: "Nota fiscal", icon: IconFile },
-  { key: "chamado", label: "Chamado T.I.", icon: IconLaptop },
+  { key: "chamado", label: "HelpDesk", icon: IconLaptop },
   { key: "treinamentos", label: "Treinamentos", icon: IconSchool },
+  { key: "empresas", label: "Quem somos", icon: IconBuildings },
   { key: "perfil", label: "Meu perfil", icon: IconUser },
 ];
 

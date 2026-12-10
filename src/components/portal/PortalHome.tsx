@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { INVOICE_STATUS_LABEL, InvoiceStatus, ServiceInvoice, competenceLabel, formatCents } from "@/lib/invoices";
 import { formatDateBR } from "@/lib/format";
 import { formatFileSize } from "@/lib/attendance";
-import { IconChevronRight, IconFile, IconLaptop, IconPaperclip, IconSchool, IconUser } from "../icons";
+import { IconBuildings, IconChevronRight, IconFile, IconLaptop, IconPaperclip, IconSchool, IconUser } from "../icons";
 import { ItTicket } from "@/lib/itTickets";
 import { PortalInvoiceForm } from "./PortalInvoiceForm";
 import { PortalProfile } from "./PortalProfile";
 import { PortalTickets } from "./PortalTickets";
 import { PortalTrainings } from "./PortalTrainings";
+import { PortalCompanies } from "./PortalCompanies";
 import { PORTAL_SOON, PortalShell, PortalView } from "./PortalShell";
 
 interface PortalHomeProps {
@@ -78,6 +79,21 @@ export function PortalHome({ employee }: PortalHomeProps) {
     );
   }
 
+  if (view === "empresas") {
+    return (
+      <PortalShell
+        employee={employee}
+        view={view}
+        onNavigate={setView}
+        onLogout={logout}
+        title="Quem somos"
+        subtitle="O grupo CFFGROUP e as empresas que fazem parte dele."
+      >
+        <PortalCompanies />
+      </PortalShell>
+    );
+  }
+
   if (view === "treinamentos") {
     return (
       <PortalShell
@@ -100,7 +116,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
         view={view}
         onNavigate={setView}
         onLogout={logout}
-        title="Chamado de T.I."
+        title="HelpDesk"
         subtitle="Problema com computador, e-mail, acesso ou sistema? Abra um chamado: a T.I. recebe na hora e você acompanha aqui."
       >
         <PortalTickets tickets={tickets} loadError={ticketsError} onSent={loadTickets} />
@@ -164,7 +180,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
               <IconLaptop className="h-5 w-5" />
             </span>
             <span className="flex flex-1 flex-col gap-0.5 leading-tight">
-              <span className="text-[15px] font-bold text-ink">Chamado de T.I.</span>
+              <span className="text-[15px] font-bold text-ink">HelpDesk</span>
               <span className="text-xs text-muted">
                 {openTickets > 0
                   ? `${openTickets} ${openTickets === 1 ? "chamado em aberto" : "chamados em aberto"}`
@@ -184,6 +200,20 @@ export function PortalHome({ employee }: PortalHomeProps) {
             <span className="flex flex-1 flex-col gap-0.5 leading-tight">
               <span className="text-[15px] font-bold text-ink">Meus treinamentos</span>
               <span className="text-xs text-muted">Andamento e certificados</span>
+            </span>
+            <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("empresas")}
+            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
+              <IconBuildings className="h-5 w-5" />
+            </span>
+            <span className="flex flex-1 flex-col gap-0.5 leading-tight">
+              <span className="text-[15px] font-bold text-ink">Quem somos</span>
+              <span className="text-xs text-muted">O grupo e as nossas empresas</span>
             </span>
             <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
           </button>

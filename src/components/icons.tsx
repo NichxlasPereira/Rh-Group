@@ -320,3 +320,5 @@ export const IconDots = strokeIcon("M5 12h.01M12 12h.01M19 12h.01");
 export const IconCheck = strokeIcon("M5 12.5l4.5 4.5L19 7.5");
 export const IconUser = strokeIcon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1.4-3.6 4.2-5.5 7.5-5.5s6.1 1.9 7.5 5.5");
 export const IconLaptop = strokeIcon("M5 6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5V15H5V6.5zM3 15h18l-1 3.2a1 1 0 0 1-1 .8H5a1 1 0 0 1-1-.8L3 15zM10.5 17h3");
+// Prédios (Quem somos: as empresas do grupo).
+export const IconBuildings = strokeIcon("M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2.5 21h19M7.5 8h3M7.5 12h3M7.5 16h3M17 13h.01M17 17h.01");
