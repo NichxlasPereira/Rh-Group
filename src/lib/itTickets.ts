@@ -1,6 +1,8 @@
 /**
  * Chamados de T.I.: o colaborador abre pelo portal, quem cuida da T.I. recebe
- * no Slack e atualiza a situação no RHGroup; o colaborador acompanha no portal.
+ * no Slack e atualiza a situação pelos botões da mensagem; o colaborador
+ * acompanha no portal. Mais adiante, o chamado vai também para o helpdesk
+ * interno, por API (ver helpdesk.ts).
  */
 
 export type TicketStatus = "aberto" | "andamento" | "resolvido";
@@ -75,19 +77,4 @@ export interface ItTicket {
   resolvedAt: string | null;
   createdAt: string;
   files: TicketFile[];
-}
-
-/** Chamado como a T.I. vê no RHGroup: com quem abriu e se o aviso do Slack saiu. */
-export interface ItTicketRow extends ItTicket {
-  employeeName: string;
-  employeeDepartment: string | null;
-  employeeRole: string | null;
-  employeeEmail: string | null;
-  slackError: string | null;
-}
-
-/** Quem recebe os chamados novos no Slack (mensagem direta do app RHGroup). */
-export interface TicketRecipient {
-  id: string;
-  name: string;
 }

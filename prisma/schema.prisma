@@ -158,7 +158,7 @@ model ServiceInvoiceFile {
 }
 
 // Chamado de T.I. aberto pelo colaborador no portal. Quem cuida da T.I. recebe
-// uma mensagem direta no Slack e atualiza a situação no RHGroup.
+// uma mensagem direta no Slack e atualiza a situação pelos botões da mensagem.
 model ItTicket {
   id          String    @id @default(cuid())
   employeeId  String
@@ -172,7 +172,8 @@ model ItTicket {
   handledBy   String? // quem atualizou por último no RHGroup
   handledAt   DateTime?
   resolvedAt  DateTime?
-  slackError  String? // por que o aviso no Slack não saiu (aparece no RHGroup)
+  slackError  String? // por que o aviso no Slack não saiu
+  slackMessages String? // JSON [{channel, ts}]: as mensagens do chamado, para atualizar ao mudar a situação
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

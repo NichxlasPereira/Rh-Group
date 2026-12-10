@@ -10,6 +10,7 @@ import {
   isTicketUrgency,
 } from "@/lib/itTickets";
 import { TICKET_FILES_SELECT, notifyNewTicket, toTicket } from "@/lib/itTicketsServer";
+import { sendTicketToHelpdesk } from "@/lib/helpdesk";
 
 /** Chamados do próprio colaborador, do mais recente para o mais antigo. */
 export async function GET() {
@@ -71,7 +72,10 @@ export async function POST(request: NextRequest) {
     data: { employeeId: auth.employee.id, category, urgency, subject, description, files: { create: saved } },
     include: TICKET_FILES_SELECT,
   });
-  // O aviso no Slack sai depois da resposta: se falhar, o motivo aparece no RHGroup.
-  after(() => notifyNewTicket(ticket.id));
+  // O aviso no Slack (e, quando ligado, o envio ao helpdesk) sai depois da resposta.
+  after(async () => {
+    await notifyNewTicket(ticket.id);
+    await sendTicketToHelpdesk(ticket.id);
+  });
   return NextResponse.json(toTicket(ticket), { status: 201 });
 }
