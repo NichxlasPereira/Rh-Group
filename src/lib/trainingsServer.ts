@@ -33,6 +33,11 @@ async function fetchActivity(): Promise<TrainingActivity[] | null> {
   return null;
 }
 
+/** Hoje (AAAA-MM-DD) no horário de Brasília. */
+function todaySP(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
 /** "Maria Souza" a partir de "Maria Aparecida de Souza". */
 function shortName(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -104,5 +109,5 @@ export async function trainingsFor(employee: PortalEmployee): Promise<TrainingsR
     });
     ranking = buildRanking(activity, people, employee.id);
   }
-  return { connected: trainings !== null, trainings: list, stats: trainingStats(list), ranking };
+  return { connected: trainings !== null, trainings: list, stats: trainingStats(list, todaySP()), ranking };
 }

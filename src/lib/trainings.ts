@@ -33,10 +33,21 @@ export interface Training {
   certificateUrl: string | null;
 }
 
+/**
+ * Meta anual de horas de treinamento por pessoa (o anel do painel).
+ * Ajustar aqui quando a empresa definir a meta.
+ */
+export const ANNUAL_HOURS_GOAL = 40;
+
 /** Números do painel de "Meus treinamentos". */
 export interface TrainingStats {
   /** Soma da carga horária dos treinamentos concluídos. */
   hoursCompleted: number;
+  /** Horas concluídas no ano corrente (o anel da meta). */
+  hoursThisYear: number;
+  goalHours: number;
+  /** O prazo mais próximo entre os que faltam fazer (AAAA-MM-DD), ou null. */
+  nextDue: { title: string; dueDate: string } | null;
   /** Concluídos com certificado. */
   certificates: number;
   completed: number;
@@ -80,10 +91,21 @@ export interface TrainingsResponse {
 /** Quantas posições o ranking mostra. */
 export const RANKING_SIZE = 10;
 
-export function trainingStats(trainings: Training[]): TrainingStats {
+/** today: AAAA-MM-DD no horário de Brasília. */
+export function trainingStats(trainings: Training[], today: string): TrainingStats {
   const done = trainings.filter((t) => t.status === "concluido");
+  const year = today.slice(0, 4);
+  const next = trainings
+    .filter((t) => t.status !== "concluido" && t.dueDate)
+    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0];
   return {
     hoursCompleted: done.reduce((sum, t) => sum + (t.hours ?? 0), 0),
+    // Sem data de conclusão, conta no ano (o sistema nem sempre informa).
+    hoursThisYear: done
+      .filter((t) => !t.completedAt || t.completedAt.slice(0, 4) === year)
+      .reduce((sum, t) => sum + (t.hours ?? 0), 0),
+    goalHours: ANNUAL_HOURS_GOAL,
+    nextDue: next ? { title: next.title, dueDate: next.dueDate!.slice(0, 10) } : null,
     certificates: done.filter((t) => t.certificateUrl).length,
     completed: done.length,
     inProgress: trainings.filter((t) => t.status === "andamento").length,

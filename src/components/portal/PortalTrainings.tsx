@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconArrowDownTray, IconCheckCircle, IconHourglass, IconParty, IconRibbon, IconSchool, IconTrendUp } from "../icons";
+import { IconArrowDownTray, IconCalendar, IconCheckCircle, IconParty, IconRibbon, IconSchool, IconTrendUp } from "../icons";
 import { formatDateBR } from "@/lib/format";
 import {
   TRAINING_STATUS_LABEL,
@@ -111,28 +111,114 @@ export function PortalTrainings() {
 const hoursLabel = (h: number) => `${h.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
 const tileClass = "flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4";
 
-/** Painel: horas concluídas, certificados, concluídos e em andamento. */
+/** Dias de hoje até a data (AAAA-MM-DD), pelo calendário local. */
+function daysUntil(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  const now = new Date();
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+}
+
+function dueLabel(date: string): { text: string; late: boolean } {
+  const days = daysUntil(date);
+  if (days < 0) return { text: `atrasado há ${-days} ${days === -1 ? "dia" : "dias"}`, late: true };
+  if (days === 0) return { text: "vence hoje", late: true };
+  if (days === 1) return { text: "vence amanhã", late: false };
+  return { text: `em ${days} dias`, late: false };
+}
+
+/** Anel da meta anual de horas. */
+function GoalRing({ hours, goal, off }: { hours: number; goal: number; off: boolean }) {
+  const r = 52;
+  const length = 2 * Math.PI * r;
+  const ratio = off || goal <= 0 ? 0 : Math.min(1, hours / goal);
+  const reached = !off && goal > 0 && hours >= goal;
+  return (
+    <svg
+      viewBox="0 0 128 128"
+      className="h-[132px] w-[132px] shrink-0"
+      role="img"
+      aria-label={off ? "Meta anual de horas: em breve" : `${hoursLabel(hours)} de ${hoursLabel(goal)} da meta anual`}
+    >
+      <circle cx="64" cy="64" r={r} fill="none" strokeWidth="11" className="stroke-surface-2" />
+      {ratio > 0 && (
+        <circle
+          cx="64"
+          cy="64"
+          r={r}
+          fill="none"
+          strokeWidth="11"
+          strokeLinecap="round"
+          strokeDasharray={`${length * ratio} ${length}`}
+          transform="rotate(-90 64 64)"
+          className={reached ? "stroke-ok" : "stroke-accent"}
+        />
+      )}
+      <text x="64" y="64" textAnchor="middle" className="fill-ink font-display text-[24px] font-bold tabular-nums">
+        {off ? "—" : hoursLabel(hours)}
+      </text>
+      <text x="64" y="84" textAnchor="middle" className="fill-muted text-[10.5px]">
+        {reached ? "meta batida!" : `meta ${hoursLabel(goal)} no ano`}
+      </text>
+    </svg>
+  );
+}
+
+/** Painel (modelo "meta e progresso"): anel da meta do ano, números e o próximo prazo. */
 function TrainingDashboard({ data }: { data: TrainingsResponse }) {
   const s = data.stats;
   const off = !data.connected;
   const tiles = [
-    { label: "Horas concluídas", icon: IconHourglass, value: hoursLabel(s.hoursCompleted), detail: "carga horária dos concluídos" },
-    { label: "Certificados", icon: IconRibbon, value: String(s.certificates), detail: s.certificates === 1 ? "certificado obtido" : "certificados obtidos" },
-    { label: "Concluídos", icon: IconCheckCircle, value: String(s.completed), detail: s.completed === 1 ? "treinamento" : "treinamentos" },
-    { label: "Em andamento", icon: IconTrendUp, value: String(s.inProgress), detail: s.notStarted ? `${s.notStarted} não ${s.notStarted === 1 ? "iniciado" : "iniciados"}` : "nenhum parado" },
+    { label: "Certificados", icon: IconRibbon, value: s.certificates, detail: s.certificates === 1 ? "obtido" : "obtidos" },
+    { label: "Concluídos", icon: IconCheckCircle, value: s.completed, detail: `${hoursLabel(s.hoursCompleted)} no total` },
+    {
+      label: "Em andamento",
+      icon: IconTrendUp,
+      value: s.inProgress,
+      detail: s.notStarted ? `${s.notStarted} não ${s.notStarted === 1 ? "iniciado" : "iniciados"}` : "nenhum parado",
+    },
   ];
+  const due = s.nextDue ? dueLabel(s.nextDue.dueDate) : null;
   return (
-    <section aria-label="Meus números" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map((t) => (
-        <div key={t.label} className={tileClass}>
-          <span className="flex items-center justify-between gap-2 text-[12.5px] font-semibold text-muted">
-            {t.label}
-            <t.icon className="h-4 w-4 shrink-0" />
-          </span>
-          <span className="font-display text-[28px] font-bold leading-none tabular-nums text-ink">{off ? "—" : t.value}</span>
-          <span className="truncate text-xs text-muted">{off ? "em breve" : t.detail}</span>
+    <section aria-label="Meus números" className="flex flex-col gap-3 sm:grid sm:grid-cols-[auto_minmax(0,1fr)]">
+      <div className={`${tileClass} items-center justify-center`}>
+        <GoalRing hours={s.hoursThisYear} goal={s.goalHours} off={off} />
+      </div>
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {tiles.map((t) => (
+            <div key={t.label} className="flex flex-col gap-2 rounded-[14px] border border-border bg-surface px-2.5 py-3 sm:p-4">
+              <span className="flex items-start justify-between gap-2 text-[11.5px] font-semibold leading-tight text-muted sm:text-[12.5px]">
+                {t.label}
+                <t.icon className="hidden h-4 w-4 shrink-0 sm:block" />
+              </span>
+              <span className="mt-auto font-display text-[24px] font-bold leading-none tabular-nums text-ink sm:text-[28px]">
+                {off ? "—" : t.value}
+              </span>
+              {/* No celular os quadros são estreitos: o detalhe fica só na tela maior. */}
+              <span className="hidden truncate text-xs text-muted sm:block">{off ? "em breve" : t.detail}</span>
+            </div>
+          ))}
         </div>
-      ))}
+        <div className={`${tileClass} !flex-row items-center justify-between gap-3 !py-3`}>
+          <span className="flex min-w-0 items-center gap-2 text-[13px] text-ink">
+            <IconCalendar className="h-4 w-4 shrink-0 text-muted" />
+            <span className="truncate">
+              {off ? (
+                "Próximo prazo: em breve"
+              ) : s.nextDue ? (
+                <>
+                  Próximo prazo: <span className="font-bold">{s.nextDue.title}</span>
+                </>
+              ) : (
+                "Nenhum prazo pela frente"
+              )}
+            </span>
+          </span>
+          {due && !off && (
+            <span className={`shrink-0 text-xs font-semibold ${due.late ? "text-critical" : "text-muted"}`}>{due.text}</span>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
