@@ -6,9 +6,9 @@ import { PORTAL_INTRO_COOKIE } from "@/lib/portalCookie";
 const DURATION = 3300;
 
 /**
- * Abertura do portal do colaborador (uma vez por sessão do navegador): o logo da
+ * Abertura do Portal Group (uma vez por sessão do navegador): o logo da
  * CFF se desenha em traço, ganha cor com o "GROUP" e o ponto vermelho, desliza
- * para a esquerda enquanto "Portal do colaborador" se revela ao lado, e a tela
+ * para a esquerda enquanto "Portal Group" se revela ao lado, e a tela
  * some mostrando a página. Clique ou tecla pulam. Quem pede menos movimento no
  * sistema não vê a abertura (globals.css).
  */
@@ -56,10 +56,13 @@ export function PortalIntro() {
           </text>
           <circle cx="268" cy="126" r="8.5" fill="var(--brand)" className="portal-intro-dot" />
         </svg>
-        <div className="portal-intro-name flex w-[176px] flex-col leading-none sm:w-[360px]">
+        <div className="portal-intro-name flex w-[128px] flex-col leading-none sm:w-[254px]">
           <span className="font-display text-[33px] font-bold uppercase tracking-[0.04em] sm:text-[66px]">Portal</span>
-          <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-muted sm:text-[17px]">
-            do colaborador
+          {/* "GROUP" espaçado na largura de "PORTAL", como o nome embaixo de uma marca. */}
+          <span className="mt-1.5 flex justify-between text-[15px] font-semibold uppercase text-muted sm:mt-2 sm:text-[27px]">
+            {"GROUP".split("").map((letter, i) => (
+              <span key={i}>{letter}</span>
+            ))}
           </span>
         </div>
       </div>

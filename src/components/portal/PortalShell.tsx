@@ -43,8 +43,8 @@ export function PortalShell({ employee, view, onNavigate, onLogout, title, subti
       onChange={onNavigate}
       user={{ name: employee.name, role: "member", label: employee.role || "Colaborador" }}
       onLogout={onLogout}
-      moduleLabel="Portal"
-      navLabel="Portal do colaborador"
+      moduleLabel="Portal Group"
+      navLabel="Portal Group"
       otherModules={[]}
       title={title}
       description={subtitle ?? ""}

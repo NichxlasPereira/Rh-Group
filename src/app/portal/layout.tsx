@@ -4,13 +4,13 @@ import { PortalIntro } from "@/components/portal/PortalIntro";
 import { PORTAL_INTRO_COOKIE } from "@/lib/portalCookie";
 
 export const metadata: Metadata = {
-  title: "Portal do colaborador · CFFGROUP",
+  title: "Portal Group · CFFGROUP",
   description: "Envio de notas fiscais e pedidos ao RH da CFFGROUP.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
 
-/** Portal do colaborador: mesmo visual do RH (tema escolhido pela pessoa, menu de ícones). */
+/** Portal Group (portal do colaborador): mesmo visual do RH (tema escolhido pela pessoa, menu de ícones). */
 export default async function PortalLayout({ children }: LayoutProps<"/portal">) {
   // Abertura uma vez por sessão do navegador (o cookie some ao fechar o navegador).
   const introSeen = (await cookies()).has(PORTAL_INTRO_COOKIE);

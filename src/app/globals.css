@@ -514,13 +514,13 @@ body {
 }
 .portal-intro-row {
   /* Começa com o logo no centro (metade do nome + o espaço) e desliza para a esquerda. */
-  --portal-intro-shift: calc((176px + 1rem) / 2);
+  --portal-intro-shift: calc((128px + 1rem) / 2);
   transform: translateX(var(--portal-intro-shift));
   animation: portal-intro-slide 0.7s cubic-bezier(0.6, 0, 0.2, 1) 1.75s forwards;
 }
 @media (min-width: 640px) {
   .portal-intro-row {
-    --portal-intro-shift: calc((360px + 1.75rem) / 2);
+    --portal-intro-shift: calc((254px + 1.75rem) / 2);
   }
 }
 .portal-intro-line {
