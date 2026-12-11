@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { PORTAL_INTRO_COOKIE } from "@/lib/portalCookie";
 /** Duração total (ms), igual ao fim da animação de saída em globals.css. */
 const DURATION = 3000;
+/** Quando a saída começa (ms): a animação de entrada da página roda a partir daqui. */
+const LEAVE_AT = 2500;
 
 /**
  * Abertura do Portal Group (uma vez por sessão do navegador): o logo da
@@ -14,14 +16,18 @@ const DURATION = 3000;
  */
 export function PortalIntro() {
   const [show, setShow] = useState(true);
+  // Saindo: a página por baixo (linhas da marca, textos subindo) começa a se animar.
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     // Cookie de sessão (some ao fechar o navegador): o servidor não manda a abertura de novo.
     document.cookie = `${PORTAL_INTRO_COOKIE}=1; path=/; SameSite=Lax`;
-    const timer = setTimeout(() => setShow(false), DURATION);
+    const leave = setTimeout(() => setLeaving(true), LEAVE_AT + 400);
+    const timer = setTimeout(() => setShow(false), DURATION + 400);
     const skip = () => setShow(false);
     window.addEventListener("keydown", skip);
     return () => {
+      clearTimeout(leave);
       clearTimeout(timer);
       window.removeEventListener("keydown", skip);
     };
@@ -30,8 +36,12 @@ export function PortalIntro() {
   if (!show) return null;
   return (
     <div
-      className="portal-intro fixed inset-0 z-[100] flex items-center justify-center bg-bg"
+      className={`portal-intro ${leaving ? "portal-intro-leaving" : ""} fixed inset-0 z-[100] flex items-center justify-center bg-bg`}
       onClick={() => setShow(false)}
+      // Presos à própria animação de saída (o relógio do CSS começa antes da hidratação);
+      // os tempos acima ficam só de reserva.
+      onAnimationStart={(e) => e.animationName === "portal-intro-out" && setLeaving(true)}
+      onAnimationEnd={(e) => e.animationName === "portal-intro-out" && setShow(false)}
       aria-hidden="true"
     >
       <div className="portal-intro-row flex items-center gap-4 text-ink sm:gap-7">

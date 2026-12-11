@@ -545,6 +545,11 @@ body {
   clip-path: inset(0 100% 0 0);
   animation: portal-intro-reveal 0.7s cubic-bezier(0.6, 0, 0.2, 1) 1.8s forwards;
 }
+/* Enquanto a abertura está na frente, a animação de entrada da página (tela de entrada:
+   linhas da marca, ponto, textos subindo) espera; começa quando a abertura começa a sair. */
+body:has(.portal-intro:not(.portal-intro-leaving)) :is(.auth-draw, .auth-fade, .auth-dot, .auth-rise) {
+  animation-play-state: paused;
+}
 @keyframes portal-intro-ink {
   to {
     opacity: 1;
