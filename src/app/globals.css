@@ -506,3 +506,78 @@ body {
   background-color: var(--cal-treino-soft);
   color: var(--cal-treino);
 }
+
+/* Abertura do portal do colaborador (PortalIntro): traço → cor → nome → some. */
+.portal-intro {
+  animation: portal-intro-out 0.45s ease-in 2.85s forwards;
+  cursor: pointer;
+}
+.portal-intro-row {
+  /* Começa com o logo no centro (metade do nome + o espaço) e desliza para a esquerda. */
+  --portal-intro-shift: calc((176px + 1rem) / 2);
+  transform: translateX(var(--portal-intro-shift));
+  animation: portal-intro-slide 0.7s cubic-bezier(0.6, 0, 0.2, 1) 1.75s forwards;
+}
+@media (min-width: 640px) {
+  .portal-intro-row {
+    --portal-intro-shift: calc((360px + 1.75rem) / 2);
+  }
+}
+.portal-intro-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.45;
+  animation:
+    auth-draw 1s cubic-bezier(0.6, 0, 0.2, 1) 0.25s forwards,
+    portal-intro-ink 0.45s ease-out 1.35s forwards;
+}
+.portal-intro-group {
+  opacity: 0;
+  animation: portal-intro-in 0.45s ease-out 1.35s forwards;
+}
+.portal-intro-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation: portal-intro-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) 1.45s forwards;
+}
+.portal-intro-name {
+  clip-path: inset(0 100% 0 0);
+  animation: portal-intro-reveal 0.7s cubic-bezier(0.6, 0, 0.2, 1) 1.8s forwards;
+}
+@keyframes portal-intro-ink {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes portal-intro-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes portal-intro-pop {
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes portal-intro-slide {
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes portal-intro-reveal {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes portal-intro-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-intro {
+    display: none;
+  }
+}

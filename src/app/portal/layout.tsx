@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { PortalIntro } from "@/components/portal/PortalIntro";
+import { PORTAL_INTRO_COOKIE } from "@/lib/portalCookie";
 
 export const metadata: Metadata = {
   title: "Portal do colaborador · CFFGROUP",
@@ -8,6 +11,13 @@ export const metadata: Metadata = {
 };
 
 /** Portal do colaborador: mesmo visual do RH (tema escolhido pela pessoa, menu de ícones). */
-export default function PortalLayout({ children }: LayoutProps<"/portal">) {
-  return children;
+export default async function PortalLayout({ children }: LayoutProps<"/portal">) {
+  // Abertura uma vez por sessão do navegador (o cookie some ao fechar o navegador).
+  const introSeen = (await cookies()).has(PORTAL_INTRO_COOKIE);
+  return (
+    <>
+      {!introSeen && <PortalIntro />}
+      {children}
+    </>
+  );
 }
