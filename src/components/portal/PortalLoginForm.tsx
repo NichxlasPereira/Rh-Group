@@ -44,7 +44,7 @@ export function PortalLoginForm() {
   }
 
   return (
-    <AuthLayout moduleName="Portal Group" headline="Seu RH sempre à mão" features={PORTAL_FEATURES} themeToggle={false}>
+    <AuthLayout moduleName="Portal Group" headline="Seu RH sempre à mão" features={PORTAL_FEATURES}>
       <h2 className="font-display text-[26px] font-bold text-ink">Entrar no portal</h2>
       <p className="mt-1 text-sm text-muted">Use o seu e-mail corporativo e a senha que você criou pelo convite do RH.</p>
       <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">

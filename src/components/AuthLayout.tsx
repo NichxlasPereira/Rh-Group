@@ -15,7 +15,7 @@ interface AuthLayoutProps {
   /** Frase de apresentação do módulo. */
   headline: string;
   features: AuthFeature[];
-  /** Botão de tema. O portal do colaborador é sempre escuro e não mostra. */
+  /** Botão de tema (claro, escuro ou automático). Ligado por padrão. */
   themeToggle?: boolean;
   children: React.ReactNode;
 }
