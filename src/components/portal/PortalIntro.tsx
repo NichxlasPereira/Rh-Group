@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { PORTAL_INTRO_COOKIE } from "@/lib/portalCookie";
 /** Duração total (ms), igual ao fim da animação de saída em globals.css. */
-const DURATION = 3300;
+const DURATION = 3000;
 
 /**
  * Abertura do Portal Group (uma vez por sessão do navegador): o logo da

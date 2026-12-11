@@ -509,7 +509,7 @@ body {
 
 /* Abertura do portal do colaborador (PortalIntro): traço → cor → nome → some. */
 .portal-intro {
-  animation: portal-intro-out 0.45s ease-in 2.85s forwards;
+  animation: portal-intro-out 0.5s ease-in 2.5s forwards;
   cursor: pointer;
 }
 .portal-intro-row {
