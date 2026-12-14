@@ -170,12 +170,14 @@ export function PortalHome({ employee }: PortalHomeProps) {
       title={`Olá, ${firstName}`}
       subtitle={who}
     >
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-start">
-        <section aria-label="Atalhos" className="grid grid-cols-2 gap-2.5">
+      {/* Atalhos em grade na largura toda (1, 2 ou 3 por linha) e as notas logo abaixo:
+          sem a coluna comprida de atalhos ao lado de um espaço vazio. */}
+      <div className="flex flex-col gap-6">
+        <section aria-label="Atalhos" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           <button
             type="button"
             onClick={() => setView("nota")}
-            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border-strong bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+            className="flex items-center gap-3.5 rounded-[14px] border border-border-strong bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-accent text-accent-ink">
               <IconFile className="h-5 w-5" />
@@ -190,7 +192,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
           <button
             type="button"
             onClick={() => setView("chamado")}
-            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+            className="flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
               <IconLaptop className="h-5 w-5" />
@@ -208,7 +210,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
           <button
             type="button"
             onClick={() => setView("treinamentos")}
-            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+            className="flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
               <IconSchool className="h-5 w-5" />
@@ -222,7 +224,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
           <button
             type="button"
             onClick={() => setView("acesso")}
-            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+            className="flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
               <IconDumbbell className="h-5 w-5" />
@@ -236,7 +238,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
           <button
             type="button"
             onClick={() => setView("empresas")}
-            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+            className="flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
               <IconBuildings className="h-5 w-5" />
@@ -250,7 +252,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
           <button
             type="button"
             onClick={() => setView("perfil")}
-            className="col-span-2 flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
+            className="flex items-center gap-3.5 rounded-[14px] border border-border bg-surface p-4 text-left transition hover:bg-surface-2 active:bg-border"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-surface-2 text-ink">
               <IconUser className="h-5 w-5" />
@@ -261,19 +263,21 @@ export function PortalHome({ employee }: PortalHomeProps) {
             </span>
             <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
           </button>
-          {PORTAL_SOON.map((s) => (
-            <div
-              key={s.label}
-              aria-disabled="true"
-              className="flex min-h-[84px] flex-col justify-between gap-2 rounded-[14px] border border-border bg-surface p-3.5 opacity-60"
-            >
-              <s.icon className="h-5 w-5 text-muted" />
-              <span className="flex flex-col leading-tight">
-                <span className="text-[13px] font-bold text-ink">{s.label}</span>
-                <span className="text-[11px] text-muted">Em breve</span>
-              </span>
-            </div>
-          ))}
+          <div className="col-span-full grid grid-cols-3 gap-2.5">
+            {PORTAL_SOON.map((s) => (
+              <div
+                key={s.label}
+                aria-disabled="true"
+                className="flex min-h-[84px] flex-col justify-between gap-2 rounded-[14px] border border-border bg-surface p-3.5 opacity-60"
+              >
+                <s.icon className="h-5 w-5 text-muted" />
+                <span className="flex flex-col leading-tight">
+                  <span className="text-[13px] font-bold text-ink">{s.label}</span>
+                  <span className="text-[11px] text-muted">Em breve</span>
+                </span>
+              </div>
+            ))}
+          </div>
         </section>
 
         <section aria-label="Minhas notas" className="flex flex-col gap-2">
