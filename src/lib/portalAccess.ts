@@ -4,10 +4,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
 import { normalizeEmail } from "./frequenciaAccess";
 import { PORTAL_COOKIE } from "./portalCookie";
+import { PORTAL_TERMS_VERSION } from "./portalTerms";
 
 /**
  * Portal do colaborador: cada pessoa entra com o e-mail corporativo da ficha e
- * a senha que criou pelo convite do RH. Sessão e cookie próprios, separados
+ * a senha que criou pelo convite do RH, ou com a conta Google desse e-mail. Sessão e cookie próprios, separados
  * do RH; o proxy só confere o cookie, a validação de verdade é aqui.
  */
 
@@ -66,6 +67,8 @@ export interface PortalEmployee {
   department: string | null;
   contractType: string | null;
   corporateEmail: string | null;
+  /** Ainda não aceitou a versão atual do termo de uso (src/lib/portalTerms.ts). */
+  termsPending: boolean;
 }
 
 /** Colaborador da sessão atual, ou null (sessão vencida, removida ou pessoa inativa). */
@@ -86,7 +89,8 @@ export async function currentPortalEmployee(): Promise<PortalEmployee | null> {
   });
   if (!session || session.expiresAt < new Date() || !session.account.employee.active) return null;
   const { id, name, role, department, contractType, corporateEmail } = session.account.employee;
-  return { id, name, role, department, contractType, corporateEmail };
+  const termsPending = session.account.termsVersion !== PORTAL_TERMS_VERSION;
+  return { id, name, role, department, contractType, corporateEmail, termsPending };
 }
 
 /**
@@ -98,6 +102,10 @@ export async function requirePortalEmployee(): Promise<{ employee: PortalEmploye
   const employee = await currentPortalEmployee();
   if (!employee) {
     return { response: NextResponse.json({ error: "Sessão expirada. Entre novamente." }, { status: 401 }) };
+  }
+  // Sem o aceite do termo, nada do portal responde (a página manda para /portal/termo).
+  if (employee.termsPending) {
+    return { response: NextResponse.json({ error: "Aceite o termo de uso para continuar." }, { status: 403 }) };
   }
   return { employee };
 }

@@ -105,6 +105,9 @@ model PortalAccount {
   inviteExpiresAt DateTime?
   invitedBy       String?
   lastLoginAt     DateTime?
+  // Termo de uso do portal: versão aceita e quando (src/lib/portalTerms.ts).
+  termsVersion    String?
+  termsAcceptedAt DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

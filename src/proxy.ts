@@ -34,7 +34,7 @@ function isEmployeePortal(p: string): boolean {
   return p === "/portal" || p.startsWith("/portal/") || p.startsWith("/api/portal/");
 }
 
-const PORTAL_PUBLIC_PAGES = ["/portal/entrar", "/portal/convite/"];
+const PORTAL_PUBLIC_PAGES = ["/portal/entrar", "/portal/convite/", "/portal/termo"];
 
 /** Portal: só a checagem do cookie; a sessão de verdade é validada em cada rota da API. */
 function checkPortal(request: NextRequest): NextResponse {
