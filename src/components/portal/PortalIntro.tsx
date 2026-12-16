@@ -9,13 +9,13 @@ const LEAVE_AT = 3850;
 
 /**
  * Abertura do Portal Group (uma vez por sessão do navegador), montada no estúdio do
- * letreiro: a tela começa toda vermelha e encolhe até virar o ponto do logo; o logo da
- * CFF se desenha em traço fino em volta do ponto, o "GROUP" aparece, o conjunto desliza
- * para a esquerda enquanto "PORTAL" se revela ao lado, e a tela some mostrando a página.
- * Clique ou tecla pulam. Quem pede menos movimento no sistema não vê a abertura
- * (globals.css). `nameClass` traz a Barlow fina (200) carregada no layout do portal.
+ * letreiro: a tela começa toda cinza e encolhe até o lugar do ponto do logo, que surge
+ * vermelho; o logo da CFF se desenha em traço em volta dele, o "GROUP" sai do desfocado,
+ * o conjunto desliza para a esquerda enquanto "PORTAL" se revela ao lado, e a tela some
+ * mostrando a página. Clique ou tecla pulam. Quem pede menos movimento no sistema não vê
+ * a abertura (globals.css).
  */
-export function PortalIntro({ nameClass = "" }: { nameClass?: string }) {
+export function PortalIntro() {
   const [show, setShow] = useState(true);
   // Saindo: a página por baixo (linhas da marca, textos subindo) começa a se animar.
   const [leaving, setLeaving] = useState(false);
@@ -47,7 +47,7 @@ export function PortalIntro({ nameClass = "" }: { nameClass?: string }) {
     >
       <div className="portal-intro-row flex items-center gap-3 text-ink sm:gap-[25px]">
         <svg viewBox="0 0 292 142" className="portal-intro-logo h-[54px] w-auto shrink-0 sm:h-[112px]">
-          <g fill="none" stroke="currentColor" strokeWidth="6" strokeLinejoin="round">
+          <g fill="none" stroke="currentColor" strokeWidth="9" strokeLinejoin="round">
             <path pathLength={1} className="portal-intro-line" d="M94 137.5H40.5Q4.5 137.5 4.5 101.5V40.5Q4.5 4.5 40.5 4.5H287.5" />
             <path pathLength={1} className="portal-intro-line [animation-delay:1.8s]" d="M126 137.5V66.5H199" />
             <path pathLength={1} className="portal-intro-line [animation-delay:1.95s]" d="M211 137.5V66.5H287.5" />
@@ -65,17 +65,17 @@ export function PortalIntro({ nameClass = "" }: { nameClass?: string }) {
           >
             GROUP
           </text>
-          {/* O ponto já está no lugar: a tela vermelha encolhe exatamente até ele. */}
+          {/* O ponto já está no lugar: a tela cinza encolhe exatamente até ele. */}
           <circle cx="268" cy="126" r="8.5" fill="var(--brand)" />
         </svg>
         <span
-          className={`portal-intro-name portal-intro-gray text-[29px] font-extralight uppercase leading-none tracking-[0.12em] sm:text-[60px] ${nameClass}`}
+          className="portal-intro-name font-display text-[32px] font-normal uppercase leading-none tracking-[0.04em] text-[#b8b9be] sm:text-[66px]"
         >
           Portal
         </span>
       </div>
-      {/* Tela vermelha da abertura: um círculo do tamanho da tela que encolhe até o ponto. */}
-      <div className="portal-intro-open absolute inset-0 bg-brand" />
+      {/* Tela cinza da abertura: um círculo do tamanho da tela que encolhe até o ponto. */}
+      <div className="portal-intro-open absolute inset-0 bg-[#76777c]" />
     </div>
   );
 }
