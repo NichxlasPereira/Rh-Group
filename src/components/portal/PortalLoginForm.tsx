@@ -63,7 +63,7 @@ export function PortalLoginForm({ google = false, errorCode }: { google?: boolea
   }
 
   return (
-    <AuthLayout moduleName="Portal Group" headline="Seu RH sempre à mão" features={PORTAL_FEATURES}>
+    <AuthLayout moduleName="Portal Group" headline="O seu portal de informações" features={PORTAL_FEATURES} fluidHeadline>
       <h2 className="font-display text-[26px] font-bold text-ink">Entrar no portal</h2>
       <p className="mt-1 text-sm text-muted">
         {google

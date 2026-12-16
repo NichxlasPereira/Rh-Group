@@ -17,11 +17,18 @@ interface AuthLayoutProps {
   features: AuthFeature[];
   /** Botão de tema (claro, escuro ou automático). Ligado por padrão. */
   themeToggle?: boolean;
+  /**
+   * Título longo (usado no portal): o tamanho acompanha a largura da tela para a palavra
+   * maior caber ao lado da arte, e o ponto fica colado na última palavra.
+   */
+  fluidHeadline?: boolean;
   children: React.ReactNode;
 }
 
 /** Tela de entrada dos módulos: painel com a identidade da CFFGROUP à esquerda, formulário à direita. */
-export function AuthLayout({ moduleName, headline, features, themeToggle = true, children }: AuthLayoutProps) {
+export function AuthLayout({ moduleName, headline, features, themeToggle = true, fluidHeadline = false, children }: AuthLayoutProps) {
+  const words = headline.trim().split(/\s+/);
+  const lastWord = words.pop();
   return (
     <main className="flex flex-1 flex-col lg:flex-row">
       {/* Painel da marca: o grafite metálico do cartão, sempre no tema escuro. */}
@@ -44,10 +51,20 @@ export function AuthLayout({ moduleName, headline, features, themeToggle = true,
         <div className="relative hidden max-w-[52%] flex-col gap-8 lg:flex">
           <div className="auth-rise flex flex-col gap-3">
             <span className="font-display text-sm font-light uppercase tracking-[0.24em] text-white/80">{moduleName}</span>
-            <h1 className="font-display text-[46px] font-semibold uppercase leading-[1.02] tracking-[0.01em] text-white">
-              {headline}
-              <BrandDot className="ml-1.5 h-3 w-3 align-baseline" />
-            </h1>
+            {fluidHeadline ? (
+              <h1 className="font-display text-[clamp(26px,calc(3.8vw-12px),44px)] font-semibold uppercase leading-[1.04] tracking-[0.01em] text-white [text-wrap:balance]">
+                {words.join(" ")}{" "}
+                <span className="whitespace-nowrap">
+                  {lastWord}
+                  <BrandDot className="ml-1.5 h-3 w-3 align-baseline" />
+                </span>
+              </h1>
+            ) : (
+              <h1 className="font-display text-[46px] font-semibold uppercase leading-[1.02] tracking-[0.01em] text-white">
+                {headline}
+                <BrandDot className="ml-1.5 h-3 w-3 align-baseline" />
+              </h1>
+            )}
           </div>
           <ul className="flex flex-col gap-5">
             {features.map((f, i) => (

@@ -53,7 +53,7 @@ export function PortalInvite({ token }: { token: string }) {
   }
 
   return (
-    <AuthLayout moduleName="Portal Group" headline="Seu RH sempre à mão" features={PORTAL_FEATURES}>
+    <AuthLayout moduleName="Portal Group" headline="O seu portal de informações" features={PORTAL_FEATURES} fluidHeadline>
       <h2 className="font-display text-[26px] font-bold text-ink">{info ? `Bem-vindo, ${info.firstName}` : "Seu acesso"}</h2>
       <div className="mt-4 flex flex-col gap-4">
         {invalid ? (
