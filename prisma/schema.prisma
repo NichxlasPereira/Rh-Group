@@ -85,6 +85,7 @@ model Employee {
   portal      PortalAccount?
   invoices    ServiceInvoice[]
   itTickets   ItTicket[]
+  badgeRequests BadgeRequest[]
   startKits   StartKitRequest[]
   serviceGaps     ServiceGap[]
   serviceClosings ServiceClosing[]
@@ -198,6 +199,29 @@ model ItTicketFile {
   createdAt  DateTime @default(now())
 
   @@index([ticketId])
+}
+
+// Pedido de crachá novo feito pelo colaborador no portal (desgaste, perda ou
+// furto). Quem cuida no RH recebe uma mensagem direta no Slack (variável
+// CRACHA_SLACK) e atualiza a situação pelos botões da mensagem.
+model BadgeRequest {
+  id                 String    @id @default(cuid())
+  employeeId         String
+  employee           Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reason             String // "desgaste" | "perda" | "furto"
+  notes              String? // observação do colaborador
+  // Perda: a pessoa confirmou que está ciente do desconto do novo crachá.
+  chargeAcknowledged Boolean   @default(false)
+  status             String    @default("solicitado") // "solicitado" | "pronto" | "entregue"
+  handledBy          String? // quem atualizou por último (nome no Slack)
+  handledAt          DateTime?
+  slackError         String? // por que o aviso no Slack não saiu
+  slackMessages      String? // JSON [{channel, ts}]: para atualizar as mensagens ao mudar a situação
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
 }
 
 /** Quem pediu para ver os dados pessoais completos de um colaborador (LGPD). */

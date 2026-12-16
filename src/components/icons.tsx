@@ -324,3 +324,6 @@ export const IconLaptop = strokeIcon("M5 6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 
 export const IconBuildings = strokeIcon("M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2.5 21h19M7.5 8h3M7.5 12h3M7.5 16h3M17 13h.01M17 17h.01");
 // Halter (Acesso: benefício de academia).
 export const IconDumbbell = strokeIcon("M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11");
+export const IconIdBadge = strokeIcon(
+  "M6 5h12a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM10 3h4v4h-4zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8.5 18.5c.6-1.5 2-2.3 3.5-2.3s2.9.8 3.5 2.3"
+);

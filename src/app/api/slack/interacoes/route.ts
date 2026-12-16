@@ -3,10 +3,12 @@ import { slackApi, verifySlackSignature } from "@/lib/slack";
 import { setTaskDone } from "@/lib/startKit";
 import { openResponseModal, saveResponseFromSlack, setTicketStatusFromSlack } from "@/lib/itTicketsServer";
 import { isTicketStatus } from "@/lib/itTickets";
+import { setBadgeStatusFromSlack } from "@/lib/badgeRequestsServer";
 
 /**
  * Cliques nos botões das mensagens do Slack ("Pronto" / "Desfazer" do kit de
- * início; Em andamento, Resolvido, Reabrir e Responder dos chamados de T.I.)
+ * início; Em andamento, Resolvido, Reabrir e Responder dos chamados de T.I.;
+ * Pronto para retirar, Entregue e Reabrir dos pedidos de crachá)
  * e o envio da caixinha de resposta. Sem login: só vale com a assinatura do
  * app RHGroup no Slack.
  */
@@ -46,6 +48,9 @@ export async function POST(request: NextRequest) {
       const status =
         action.action_id === "chamado_andamento" ? "andamento" : action.action_id === "chamado_resolvido" ? "resolvido" : action.action_id === "chamado_reabrir" ? "aberto" : null;
       if (status) await setTicketStatusFromSlack(action.value, status, await displayName(payload.user?.id, username));
+      const badge =
+        action.action_id === "cracha_pronto" ? "pronto" : action.action_id === "cracha_entregue" ? "entregue" : action.action_id === "cracha_reabrir" ? "solicitado" : null;
+      if (badge) await setBadgeStatusFromSlack(action.value, badge, await displayName(payload.user?.id, username));
     }
   }
 

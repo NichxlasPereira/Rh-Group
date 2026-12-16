@@ -1,15 +1,17 @@
 "use client";
 
+import { ReactNode } from "react";
 import { IconDumbbell } from "../icons";
 import { BENEFIT_STATUS_LABEL, PORTAL_BENEFITS, PortalBenefit } from "@/lib/portalBenefits";
 
 /** Só links https: a lista é nossa, mas não custa conferir. */
 const safe = (url: string) => (url.startsWith("https://") ? url : null);
 
-/** Acesso: os benefícios de acesso do colaborador (por enquanto, a TotalPass). */
-export function PortalBenefits() {
+/** Acesso: os benefícios de acesso do colaborador (por enquanto, a TotalPass), depois de `leading` (o cartão do crachá). */
+export function PortalBenefits({ leading }: { leading?: ReactNode }) {
   return (
-    <ul className="grid gap-4 lg:grid-cols-2">
+    <ul className="grid gap-4 lg:grid-cols-2 lg:items-start">
+      {leading}
       {PORTAL_BENEFITS.map((b) => (
         <BenefitCard key={b.id} benefit={b} />
       ))}

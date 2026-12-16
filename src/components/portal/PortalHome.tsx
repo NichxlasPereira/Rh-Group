@@ -13,6 +13,7 @@ import { PortalTickets } from "./PortalTickets";
 import { PortalTrainings } from "./PortalTrainings";
 import { PortalCompanies } from "./PortalCompanies";
 import { PortalBenefits } from "./PortalBenefits";
+import { PortalBadge } from "./PortalBadge";
 import { PORTAL_SOON, PortalShell, PortalView } from "./PortalShell";
 
 interface PortalHomeProps {
@@ -88,9 +89,9 @@ export function PortalHome({ employee }: PortalHomeProps) {
         onNavigate={setView}
         onLogout={logout}
         title="Acesso"
-        subtitle="Benefícios que você acessa como colaborador: como ativar e onde usar."
+        subtitle="Seu crachá e os benefícios de acesso."
       >
-        <PortalBenefits />
+        <PortalBenefits leading={<PortalBadge contractType={employee.contractType} />} />
       </PortalShell>
     );
   }
@@ -231,7 +232,7 @@ export function PortalHome({ employee }: PortalHomeProps) {
             </span>
             <span className="flex flex-1 flex-col gap-0.5 leading-tight">
               <span className="text-[15px] font-bold text-ink">Acesso</span>
-              <span className="text-xs text-muted">TotalPass: academias e bem-estar</span>
+              <span className="text-xs text-muted">Novo crachá e TotalPass</span>
             </span>
             <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
           </button>
