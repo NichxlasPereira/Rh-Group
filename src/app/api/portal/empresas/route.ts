@@ -5,8 +5,9 @@ import { isGroupSector, sectorName } from "@/lib/admission";
 import { PortalCompaniesResponse } from "@/lib/portalCompanies";
 
 /**
- * Empresas do grupo para o "Quem somos" do portal: as que têm CNPJ e aparecem no
- * organograma, com logo, cores, cidade e quantas pessoas trabalham em cada uma.
+ * Empresas do grupo para o "Quem somos" do portal: todas as cadastradas (com ou sem
+ * CNPJ), menos as que o RH tirou do organograma, com logo, cores, cidade e quantas
+ * pessoas trabalham em cada uma.
  * Nada de CNPJ, endereço completo, quem assina ou nomes de pessoas.
  */
 export async function GET() {
@@ -16,7 +17,6 @@ export async function GET() {
 
   const [companies, bySector] = await Promise.all([
     prisma.contractingCompany.findMany({
-      where: { cnpj: { not: null } },
       select: {
         hiddenInOrgChart: true,
         id: true,
