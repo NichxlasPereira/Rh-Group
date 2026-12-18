@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CffLogo } from "../brand";
-import { IconBuildings } from "../icons";
+import { IconArrowUpRight, IconBuildings } from "../icons";
 import { brandStripe } from "../attendance/CompanyBrandModal";
 import { PortalCompaniesResponse, PortalCompanyCard } from "@/lib/portalCompanies";
 
@@ -63,6 +63,7 @@ export function PortalCompanies() {
             {data.people > 0 && <span className="rounded-full bg-surface-2 px-3 py-1">{plural(data.people, "pessoa", "pessoas")}</span>}
             {data.groupMine && <span className="rounded-full bg-ink px-3 py-1 text-bg">Você está aqui</span>}
           </div>
+          {data.groupSite && <DiscoverLink href={data.groupSite} name="CFFGROUP" />}
         </div>
       </section>
 
@@ -127,8 +128,26 @@ function CompanyCard({ company: c }: { company: PortalCompanyCard }) {
           <span className="text-xs text-muted">
             {[place, c.people > 0 ? plural(c.people, "pessoa", "pessoas") : null].filter(Boolean).join(" · ")}
           </span>
+          {c.site && <DiscoverLink href={c.site} name={c.name} className="mt-2" />}
         </div>
       </div>
     </li>
+  );
+}
+
+/** "Descubra mais": abre o site oficial da empresa numa aba nova (só https). */
+function DiscoverLink({ href, name, className = "" }: { href: string; name: string; className?: string }) {
+  if (!href.startsWith("https://")) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Descubra mais sobre ${name} (abre o site em outra aba)`}
+      className={`inline-flex items-center gap-1.5 self-start text-[13px] font-semibold text-ink underline-offset-4 hover:underline ${className}`}
+    >
+      Descubra mais
+      <IconArrowUpRight className="h-3.5 w-3.5" />
+    </a>
   );
 }

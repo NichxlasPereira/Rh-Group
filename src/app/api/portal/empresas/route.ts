@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePortalEmployee } from "@/lib/portalAccess";
 import { isGroupSector, sectorName } from "@/lib/admission";
-import { PortalCompaniesResponse } from "@/lib/portalCompanies";
+import { PortalCompaniesResponse, companySite } from "@/lib/portalCompanies";
 
 /**
  * Empresas do grupo para o "Quem somos" do portal: todas as cadastradas (com ou sem
@@ -59,6 +59,7 @@ export async function GET() {
         logoUrl: c.logoFile ? `/api/portal/empresas/${c.id}/logo?v=${c.logoUpdatedAt?.getTime() ?? 0}` : null,
         people: count.get(sector) ?? 0,
         mine: sector === mySector,
+        site: companySite(sector),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -67,6 +68,7 @@ export async function GET() {
     companies: cards,
     people: [...count.entries()].reduce((sum, [sector, n]) => (hidden.has(sector) ? sum : sum + n), 0),
     groupMine: Boolean(mySector) && isGroupSector(mySector),
+    groupSite: companySite("CFFGROUP"),
   };
   return NextResponse.json(body);
 }

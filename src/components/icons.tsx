@@ -327,3 +327,5 @@ export const IconDumbbell = strokeIcon("M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6
 export const IconIdBadge = strokeIcon(
   "M6 5h12a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM10 3h4v4h-4zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8.5 18.5c.6-1.5 2-2.3 3.5-2.3s2.9.8 3.5 2.3"
 );
+// Seta para fora (link que abre outro site).
+export const IconArrowUpRight = strokeIcon("M7 17 17 7M8 7h9v9");
