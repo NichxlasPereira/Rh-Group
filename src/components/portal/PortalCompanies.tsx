@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CffLogo } from "../brand";
 import { IconArrowUpRight, IconBuildings } from "../icons";
 import { brandStripe } from "../attendance/CompanyBrandModal";
-import { PortalCompaniesResponse, PortalCompanyCard } from "@/lib/portalCompanies";
+import { COMPANY_SEGMENTS, OTHER_SEGMENT, PortalCompaniesResponse, PortalCompanyCard } from "@/lib/portalCompanies";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -47,6 +47,14 @@ export function PortalCompanies() {
     );
   }
 
+  // A empresa de quem está vendo vem primeiro, em destaque; as outras, por área de atuação.
+  const mine = data.companies.find((c) => c.mine) ?? null;
+  const others = data.companies.filter((c) => c !== mine);
+  const groups = [...COMPANY_SEGMENTS, OTHER_SEGMENT]
+    .map((segment) => ({ segment, companies: others.filter((c) => c.segment === segment) }))
+    .filter((g) => g.companies.length > 0);
+  const commonPlace = mostCommonPlace(data.companies);
+
   return (
     <div className="flex flex-col gap-6">
       {/* O grupo: cartão claro com o logo da CFF (a faixa grafite já fica no topo da página). */}
@@ -67,8 +75,15 @@ export function PortalCompanies() {
         </div>
       </section>
 
-      <section aria-label="Empresas do grupo" className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted">Nossas empresas</h2>
+      {mine && (
+        <section aria-label="Sua empresa" className="flex flex-col gap-3">
+          <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted">Sua empresa</h2>
+          <CompanyCard company={mine} place={placeOf(mine, commonPlace)} featured />
+        </section>
+      )}
+
+      <section aria-label="Empresas do grupo" className="flex flex-col gap-5">
+        <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted">{mine ? "As outras empresas do grupo" : "Nossas empresas"}</h2>
         {data.companies.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-[16px] border border-dashed border-border-strong px-6 py-10 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-surface-2 text-ink">
@@ -77,25 +92,53 @@ export function PortalCompanies() {
             <p className="text-sm text-muted">As empresas do grupo aparecem aqui em breve.</p>
           </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {data.companies.map((c) => (
-              <CompanyCard key={c.id} company={c} />
-            ))}
-          </ul>
+          groups.map((g) => (
+            <div key={g.segment} className="flex flex-col gap-2.5">
+              <h3 className="flex items-center gap-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-ink">
+                {g.segment}
+                <span aria-hidden="true" className="h-px flex-1 bg-border" />
+              </h3>
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {g.companies.map((c) => (
+                  <CompanyCard key={c.id} company={c} place={placeOf(c, commonPlace)} />
+                ))}
+              </ul>
+            </div>
+          ))
         )}
       </section>
     </div>
   );
 }
 
-function CompanyCard({ company: c }: { company: PortalCompanyCard }) {
+/** Cidade · UF da empresa. */
+const placeText = (c: PortalCompanyCard) => [c.city, c.state].filter(Boolean).join(" · ");
+
+/** A cidade mais comum entre as empresas: ela não se repete em todos os cartões. */
+function mostCommonPlace(companies: PortalCompanyCard[]): string {
+  const count = new Map<string, number>();
+  for (const c of companies) {
+    const place = placeText(c);
+    if (place) count.set(place, (count.get(place) ?? 0) + 1);
+  }
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
+
+/** A cidade só aparece no cartão quando é diferente da maioria. */
+function placeOf(c: PortalCompanyCard, common: string): string {
+  const place = placeText(c);
+  return place && place !== common ? place : "";
+}
+
+function CompanyCard({ company: c, place, featured = false }: { company: PortalCompanyCard; place: string; featured?: boolean }) {
   const [logoFailed, setLogoFailed] = useState(false);
   const logo = c.logoUrl && !logoFailed ? c.logoUrl : null;
-  const place = [c.city, c.state].filter(Boolean).join(" · ");
+  const facts = [place, c.people > 0 ? plural(c.people, "pessoa", "pessoas") : null].filter(Boolean).join(" · ");
+  const Tag = featured ? "div" : "li";
   return (
-    <li
+    <Tag
       className="flex flex-col overflow-clip rounded-[14px] border border-border bg-white"
-      style={c.mine && c.color ? { boxShadow: `0 0 0 2px var(--bg), 0 0 0 4px ${c.color}` } : undefined}
+      style={featured && c.color ? { boxShadow: `0 0 0 2px var(--bg), 0 0 0 4px ${c.color}` } : undefined}
     >
       <span
         aria-hidden="true"
@@ -103,10 +146,13 @@ function CompanyCard({ company: c }: { company: PortalCompanyCard }) {
         style={c.color ? { background: brandStripe(c.color, c.accent) } : undefined}
       />
       {/* Cartão sempre claro: os logos são feitos para fundo branco (como no organograma). */}
-      <div data-theme="light" className="flex flex-1 flex-col gap-3 px-4 py-4">
-        <div className="flex items-start justify-between gap-3">
+      <div
+        data-theme="light"
+        className={`flex flex-1 flex-col gap-3 px-4 py-4 ${featured ? "lg:flex-row lg:items-center lg:gap-6 lg:px-6 lg:py-5" : ""}`}
+      >
+        <div className={`flex items-start justify-between gap-3 ${featured ? "lg:w-56 lg:shrink-0" : ""}`}>
           {logo ? (
-            <span className="flex h-11 min-w-0 flex-1 items-center">
+            <span className={`flex min-w-0 flex-1 items-center ${featured ? "h-14" : "h-11"}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={logo}
@@ -118,20 +164,24 @@ function CompanyCard({ company: c }: { company: PortalCompanyCard }) {
           ) : (
             <span className="font-display text-lg font-semibold uppercase tracking-[0.04em] text-ink">{c.name}</span>
           )}
-          {c.mine && (
-            <span className="shrink-0 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-bold text-white">Sua empresa</span>
+          {featured && (
+            <span className="shrink-0 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-bold text-white lg:hidden">Sua empresa</span>
           )}
         </div>
-        <div className="mt-auto flex flex-col gap-0.5">
+        <div className="mt-auto flex min-w-0 flex-1 flex-col gap-1">
           {logo && <span className="text-xs font-bold uppercase tracking-[0.04em] text-ink">{c.name}</span>}
-          <span className="text-xs text-muted">{c.legalName}</span>
-          <span className="text-xs text-muted">
-            {[place, c.people > 0 ? plural(c.people, "pessoa", "pessoas") : null].filter(Boolean).join(" · ")}
-          </span>
-          {c.site && <DiscoverLink href={c.site} name={c.name} className="mt-2" />}
+          {c.about && <p className={`leading-snug text-ink ${featured ? "text-[15px]" : "text-sm"}`}>{c.about}</p>}
+          {featured && <span className="text-[11px] text-muted">{c.legalName}</span>}
+          {facts && <span className="text-xs text-muted">{facts}</span>}
+          {c.site && <DiscoverLink href={c.site} name={c.name} className="mt-1.5" />}
         </div>
+        {featured && (
+          <span className="hidden shrink-0 self-start rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-bold text-white lg:inline">
+            Sua empresa
+          </span>
+        )}
       </div>
-    </li>
+    </Tag>
   );
 }
 
