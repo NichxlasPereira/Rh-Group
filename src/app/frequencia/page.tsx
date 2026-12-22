@@ -129,7 +129,7 @@ const SECTION_COPY: Record<AttendanceTabKey, { title: string; description: strin
   },
   selecao: {
     title: "Processos seletivos",
-    description: "Quadro dos candidatos por fase, calendário de entrevistas, funil de cada vaga, devolutivas e banco de talentos.",
+    description: "Entrevistas, quadro dos candidatos por fase, funil de cada vaga, devolutivas e banco de talentos.",
   },
   offboarding: {
     title: "Offboarding",
@@ -359,7 +359,7 @@ export default function FrequenciaPage() {
       { key: "colaboradores", label: "Colaboradores", icon: IconUsers },
       { key: "prestadores", label: "Prestadores", icon: IconBriefcase, badge: providersAttention },
       { key: "aniversariantes", label: "Aniversariantes", icon: IconCake, badge: birthdaysToday },
-      { key: "selecao", label: "Seleção", icon: IconFunnel, badge: selecaoAttention },
+      { key: "selecao", label: "R&S", icon: IconFunnel, badge: selecaoAttention },
       { key: "admissoes", label: "Onboarding", icon: IconUserPlus, badge: onboardingSummary?.toReview },
       { key: "offboarding", label: "Offboarding", icon: IconUserMinus, badge: offboardingsPending },
       { key: "notas", label: "Notas fiscais", icon: IconFile, badge: invoicesToReview },

@@ -139,7 +139,11 @@ Configuração (usa a mesma conta de serviço do Drive):
 
 ## Entrevistas (processos seletivos)
 
-Em **Seleção → Calendário de entrevistas**, o RH abre horários (um dia ou um período, sem feriados; para todas as vagas ou só uma) e gera um link, de uma vaga ou geral. Pelo link (`/entrevista/<token>`, sem senha; o banco guarda só o hash) o candidato vê só os horários livres, deixa nome e telefone e confirma: o card dele entra na Fase 1 do quadro, ligado à entrevista. Um índice único no banco impede dois candidatos no mesmo horário. O RH remarca ou cancela pelo calendário; o sistema não avisa o candidato, mas o link dele mostra a mudança. Card que vai para Reprovado, Desistiu ou Banco de talentos solta o horário. Todos os horários são de Brasília.
+Em **R&S → Entrevistas**, o RH cadastra os **horários da semana**: dia da semana, hora, vaga (ou todas as abertas) e se é presencial ou online, com o link do Meet. Eles se repetem toda semana, menos em feriados e recessos do calendário, e as datas das próximas duas semanas nascem sozinhas (`InterviewWeekly` → `InterviewSlot`).
+
+O **link de agendamento** é um só e não vence: `/entrevista/<código>`, sem senha, para todas as vagas. O candidato escolhe a vaga e um horário livre e deixa nome e telefone; o card dele entra na Fase 1 do quadro, ligado à entrevista. Um índice único no banco impede dois candidatos no mesmo horário. O link do Meet só aparece depois de confirmar.
+
+O RH marca, remarca ou cancela pelo calendário e pode tirar só uma data. O sistema não avisa o candidato, mas o link mostra a mudança no aparelho em que ele marcou. Card que vai para Reprovado, Desistiu ou Banco de talentos solta o horário. Todos os horários são de Brasília.
 
 ## Modelo de dados
 

@@ -670,6 +670,7 @@ model JobOpening {
   candidates JobCandidate[]
   interviewSlots InterviewSlot[]
   interviewLinks InterviewLink[]
+  interviewWeekly InterviewWeekly[]
 
   @@index([status])
 }
@@ -703,6 +704,25 @@ model JobCandidate {
   @@index([stage])
 }
 
+// Horário que se repete toda semana ("segundas às 09:00"). Os horários com data (InterviewSlot)
+// das próximas semanas nascem daqui. Removido = active false: quem já marcou continua marcado.
+model InterviewWeekly {
+  id        String          @id @default(cuid())
+  weekday   Int // 0 = domingo ... 6 = sábado
+  time      String // "HH:MM", horário de Brasília
+  jobId     String? // vazio = todas as vagas abertas (o candidato escolhe)
+  job       JobOpening?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  location  String? // vazio = presencial; endereço https = online (link do Meet)
+  active    Boolean         @default(true)
+  createdBy String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  slots     InterviewSlot[]
+
+  @@unique([weekday, time])
+  @@index([jobId])
+}
+
 // Horário que o RH abre para entrevista. Sem vaga, vale para os links de todas as vagas.
 // Livre = sem agendamento.
 model InterviewSlot {
@@ -713,10 +733,14 @@ model InterviewSlot {
   job         JobOpening?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
   interviewer String? // quem entrevista: só o RH vê; dois entrevistadores podem ter o mesmo horário
   location    String? // endereço ou link da reunião: o candidato vê depois de agendar
+  weeklyId    String?
+  weekly      InterviewWeekly?  @relation(fields: [weeklyId], references: [id], onDelete: SetNull)
+  skipped     Boolean           @default(false) // o RH tirou só esta data: não volta a ser oferecida
   createdBy   String?
   createdAt   DateTime          @default(now())
   booking     InterviewBooking?
 
+  @@unique([weeklyId, startsAt])
   @@index([startsAt])
   @@index([jobId])
 }
@@ -729,6 +753,7 @@ model InterviewLink {
   job       JobOpening?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
   title     String // nome que o candidato vê na página
   tokenHash String             @unique
+  token     String? // só no link permanente (id "permanente"), que o RH copia quando quiser
   expiresAt DateTime
   createdBy String?
   createdAt DateTime           @default(now())

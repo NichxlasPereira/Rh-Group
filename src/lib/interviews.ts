@@ -3,20 +3,20 @@
  * No banco, os horários são instantes (UTC). Para todo mundo, na tela e na validação, valem o
  * dia e a hora de Brasília, seja qual for o fuso do servidor ou do computador.
  */
-import { addDays, daysBetween, holidaysBetween } from "./calendar";
-import { normalizeFieldValue } from "./admission";
+import { addDays } from "./calendar";
 import type { Stage } from "./selecao";
 
 export const TIME_ZONE = "America/Sao_Paulo";
 
 /** O candidato não pega um horário que começa em menos de uma hora. */
 export const MIN_NOTICE_MS = 60 * 60 * 1000;
-export const LINK_DAYS = [7, 15, 30, 60];
-export const DEFAULT_LINK_DAYS = 30;
-export const SLOT_MINUTES = [15, 20, 30, 45, 60, 90, 120];
-export const SLOT_GAPS = [0, 5, 10, 15, 30];
-export const MAX_RANGE_DAYS = 62;
-export const MAX_SLOTS = 300;
+/** O candidato vê os horários das próximas duas semanas. */
+export const WINDOW_DAYS = 14;
+/** Só para saber quando a entrevista já passou: a duração não aparece em lugar nenhum. */
+export const INTERVIEW_MINUTES = 30;
+/** Limite de horários criados de uma vez (dias × horas). */
+export const MAX_NEW_TIMES = 100;
+export const ALL_JOBS = "Todas as vagas abertas";
 
 // ---------------------------------------------------------------- fuso
 
@@ -83,124 +83,124 @@ export interface SlotInfo {
   jobTitle: string | null;
   interviewer: string | null;
   location: string | null;
+  /** Nasceu de um horário semanal (senão, foi marcado numa data avulsa). */
+  weekly: boolean;
   booking: InterviewInfo | null;
 }
 
-export interface LinkInfo {
+/** Horário que se repete toda semana. */
+export interface WeeklyInfo {
   id: string;
-  title: string;
+  /** 0 = domingo ... 6 = sábado. */
+  weekday: number;
+  time: string;
   jobId: string | null;
   jobTitle: string | null;
+  location: string | null;
+  /** Falso quando a vaga está pausada ou fechada: o candidato não vê o horário. */
+  offered: boolean;
+}
+
+/** Link com validade, de antes do link permanente: continua abrindo até vencer. */
+export interface OldLinkInfo {
+  id: string;
+  title: string;
+  jobTitle: string | null;
   expiresAt: string;
-  createdBy: string | null;
-  createdAt: string;
-  bookings: number;
-  /** Ainda abre para o candidato (não venceu e a vaga está aberta). */
-  active: boolean;
 }
 
 export interface InterviewsData {
   slots: SlotInfo[];
-  links: LinkInfo[];
+  weekly: WeeklyInfo[];
+  /** Fim do endereço permanente: /entrevista/<linkToken>. */
+  linkToken: string;
+  oldLinks: OldLinkInfo[];
+  /** Último dia que o candidato vê hoje. */
+  until: string;
+  /** Feriados e recessos até lá: sem horários. */
+  closed: { day: string; title: string }[];
 }
 
 /** O que a página pública recebe: nada de outros candidatos nem de dados internos do RH. */
 export interface PublicInterviews {
-  title: string;
-  slots: { id: string; start: string; end: string }[];
+  /** Vagas com horário livre. Vazio = não há vaga para escolher. */
+  jobs: { id: string; title: string }[];
+  /** Sem jobId, o horário serve para qualquer vaga. */
+  slots: { id: string; start: string; jobId: string | null; online: boolean }[];
   booking: PublicBooking | null;
 }
 export interface PublicBooking {
   start: string;
   end: string | null;
+  jobTitle: string | null;
   location: string | null;
   canceled: boolean;
 }
+
+/** Online quando o local é um endereço de chamada; senão, presencial. */
+export const isOnline = (location: string | null | undefined) => /^https?:\/\/\S+$/i.test(location ?? "");
+export const placeLabel = (location: string | null | undefined) => (isOnline(location) ? "Online" : "Presencial");
 
 // ---------------------------------------------------------------- validação
 
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
 
-export interface SlotBatchInput {
-  from: string;
-  to: string;
-  /** 0 = domingo ... 6 = sábado. */
-  weekdays: number[];
-  startTime: string;
-  endTime: string;
-  minutes: number;
-  gap: number;
-}
-
-/** Horários de um lote: em cada dia escolhido, do início ao fim, sem feriados nem horários passados. */
-export function planSlots(input: SlotBatchInput, now = new Date()): { slots: { start: Date; end: Date }[]; holidays: string[] } | { error: string } {
-  const { from, to, startTime, endTime } = input;
-  if (!isDay(from)) return { error: "Informe o primeiro dia." };
-  if (!isDay(to)) return { error: "Informe o último dia." };
-  if (to < from) return { error: "O último dia não pode ser antes do primeiro." };
-  if (daysBetween(from, to) >= MAX_RANGE_DAYS) return { error: "Abra no máximo dois meses de cada vez." };
-  if (!isTime(startTime) || !isTime(endTime)) return { error: "Informe o horário de início e o de fim." };
-  if (endTime <= startTime) return { error: "O fim precisa ser depois do início." };
-  if (!SLOT_MINUTES.includes(input.minutes)) return { error: "Escolha a duração da entrevista." };
-  if (!SLOT_GAPS.includes(input.gap)) return { error: "Escolha o intervalo entre as entrevistas." };
-  const single = from === to;
-  const weekdays = new Set(input.weekdays);
-  if (!single && weekdays.size === 0) return { error: "Escolha pelo menos um dia da semana." };
-
-  // Feriado só é pulado num período; num dia só, a escolha é de quem está cadastrando.
-  const holidayDays = new Map(single ? [] : holidaysBetween(from, to).filter((h) => h.type === "feriado").map((h) => [h.day, h.title]));
-  const holidays: string[] = [];
-  const slots: { start: Date; end: Date }[] = [];
-  const step = (input.minutes + input.gap) * 60_000;
-  for (let day = from; day <= to; day = addDays(day, 1)) {
-    if (!single && !weekdays.has(weekdayOf(day))) continue;
-    const holiday = holidayDays.get(day);
-    if (holiday) {
-      holidays.push(`${day.slice(8, 10)}/${day.slice(5, 7)} ${holiday}`);
-      continue;
-    }
-    const first = brInstant(day, startTime);
-    const last = brInstant(day, endTime);
-    if (!first || !last) continue;
-    for (let t = first.getTime(); t + input.minutes * 60_000 <= last.getTime(); t += step) {
-      if (t > now.getTime()) slots.push({ start: new Date(t), end: new Date(t + input.minutes * 60_000) });
-    }
-    if (slots.length > MAX_SLOTS) return { error: `São mais de ${MAX_SLOTS} horários. Escolha um período menor.` };
-  }
-  if (slots.length === 0) return { error: "Nenhum horário novo cabe nessa escolha. Confira os dias e as horas." };
-  return { slots, holidays };
-}
-
-export function parseSlotBatch(body: unknown) {
+/** Presencial ou online: { online, meetUrl }. O link da chamada é obrigatório no online. */
+export function parsePlace(body: unknown): { location: string | null } | { error: string } {
   const b = (body ?? {}) as Record<string, unknown>;
-  const text = (v: unknown) => (typeof v === "string" ? v : "");
-  const plan = planSlots({
-    from: text(b.from),
-    to: text(b.to) || text(b.from),
-    weekdays: Array.isArray(b.weekdays) ? b.weekdays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6) : [],
-    startTime: text(b.startTime),
-    endTime: text(b.endTime),
-    minutes: Number(b.minutes),
-    gap: Number(b.gap ?? 0),
-  });
-  if ("error" in plan) return plan;
+  if (b.online !== true) return { location: null };
+  const raw = typeof b.meetUrl === "string" ? b.meetUrl.trim() : "";
+  if (!raw) return { error: "Cole o link do Meet." };
+  const bad = { error: "O link do Meet não parece certo. Exemplo: https://meet.google.com/abc-defg-hij" };
+  if (raw.length > 300 || /\s/.test(raw)) return bad;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+    if (url.protocol !== "https:" || !url.hostname.includes(".") || url.username || url.password) return bad;
+    return { location: url.href };
+  } catch {
+    return bad;
+  }
+}
+
+/** Horários da semana: { weekdays, times, jobId, online, meetUrl }. */
+export function parseWeekly(body: unknown): { entries: { weekday: number; time: string }[]; jobId: string | null; location: string | null } | { error: string } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const weekdays = [...new Set(Array.isArray(b.weekdays) ? b.weekdays : [])].filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6);
+  const times = [...new Set(Array.isArray(b.times) ? b.times : [])].filter(isTime).sort();
+  if (!weekdays.length) return { error: "Escolha pelo menos um dia da semana." };
+  if (!times.length) return { error: "Informe pelo menos uma hora." };
+  if (weekdays.length * times.length > MAX_NEW_TIMES) return { error: `São mais de ${MAX_NEW_TIMES} horários de uma vez. Adicione menos.` };
+  const place = parsePlace(b);
+  if ("error" in place) return place;
   return {
-    ...plan,
-    jobId: text(b.jobId) || null,
-    interviewer: clean(b.interviewer, 80) || null,
-    location: clean(b.location, 300) || null,
+    entries: weekdays.flatMap((weekday) => times.map((time) => ({ weekday, time }))),
+    jobId: (typeof b.jobId === "string" && b.jobId) || null,
+    location: place.location,
   };
 }
 
-/** Um horário avulso (RH marcando ou remarcando fora dos horários abertos). */
+/** Datas dos horários semanais entre dois dias, sem os dias fechados nem o que já passou. */
+export function weeklyDates<T extends { weekday: number; time: string }>(rules: T[], from: string, to: string, closed: Set<string>, now: Date) {
+  const list: { rule: T; start: Date }[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    if (closed.has(day)) continue;
+    for (const rule of rules) {
+      if (rule.weekday !== weekdayOf(day)) continue;
+      const start = brInstant(day, rule.time);
+      if (start && start > now) list.push({ rule, start });
+    }
+  }
+  return list;
+}
+export const interviewEnd = (start: Date) => new Date(start.getTime() + INTERVIEW_MINUTES * 60_000);
+
+/** Um horário avulso (RH marcando ou remarcando fora dos horários da semana). */
 export function parseSingleSlot(body: unknown, now = new Date()): { start: Date; end: Date } | { error: string } {
   const b = (body ?? {}) as Record<string, unknown>;
   const start = isDay(b.day) && isTime(b.time) ? brInstant(b.day, b.time) : null;
   if (!start) return { error: "Informe o dia e a hora." };
   if (start <= now) return { error: "Esse horário já passou." };
-  const minutes = Number(b.minutes);
-  if (!SLOT_MINUTES.includes(minutes)) return { error: "Escolha a duração da entrevista." };
-  return { start, end: new Date(start.getTime() + minutes * 60_000) };
+  return { start, end: interviewEnd(start) };
 }
 
 /** Só os números do telefone, sem o 55 do país. */
@@ -214,11 +214,11 @@ export function formatPhone(digits: string): string {
   return digits;
 }
 
-export type GuestField = "name" | "phone" | "email";
+export type GuestField = "name" | "phone";
 export interface GuestData {
   name: string;
   phone: string;
-  /** Contato que vai para o card: telefone e, se couber, o e-mail. */
+  /** Contato que vai para o card. */
   contact: string;
 }
 /** Dados do candidato na página pública (usado nos dois lados; o que vale é o do servidor). */
@@ -229,11 +229,8 @@ export function parseGuest(body: unknown): { data: GuestData } | { errors: Parti
   if (name.replace(/[^\p{L}]/gu, "").length < 3 || !name.includes(" ")) errors.name = "Escreva seu nome e sobrenome.";
   const phone = phoneDigits(typeof b.phone === "string" ? b.phone.slice(0, 40) : "");
   if (phone.length !== 10 && phone.length !== 11) errors.phone = "Escreva o telefone com DDD.";
-  const email = normalizeFieldValue("email", typeof b.email === "string" ? b.email.slice(0, 120) : "");
-  if ("error" in email) errors.email = email.error;
-  if (Object.keys(errors).length > 0 || "error" in email) return { errors };
-  const both = [formatPhone(phone), email.value].filter(Boolean).join(" · ");
-  return { data: { name, phone, contact: both.length <= 80 ? both : formatPhone(phone) } };
+  if (Object.keys(errors).length > 0) return { errors };
+  return { data: { name, phone, contact: formatPhone(phone) } };
 }
 
 /** Primeiro nome sem acento, para reconhecer a mesma pessoa. */

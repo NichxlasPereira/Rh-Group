@@ -94,6 +94,8 @@ async function copy(text: string) {
   }
 }
 
+const NO_INTERVIEWS: InterviewsData = { slots: [], weekly: [], linkToken: "", oldLinks: [], until: todayKey(), closed: [] };
+
 /** Cartão salvo e, se ele saiu do processo, as entrevistas futuras que foram canceladas. */
 type SavedCandidate = CandidateInfo & { freedInterviews?: string[] };
 
@@ -111,14 +113,14 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
   const [jobs, setJobs] = useState<JobInfo[] | null>(null);
   const [candidates, setCandidates] = useState<CandidateInfo[]>([]);
   const [templates, setTemplates] = useState<FeedbackTemplate[]>([]);
-  const [view, setView] = useState<View>("quadro");
+  const [view, setView] = useState<View>("entrevistas");
   const [jobFilter, setJobFilter] = useState<string>("");
   const [editingJob, setEditingJob] = useState<JobInfo | "new" | null>(null);
   const [editingCandidate, setEditingCandidate] = useState<CandidateInfo | "new" | null>(null);
   const [feedbackFor, setFeedbackFor] = useState<CandidateInfo | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [interviews, setInterviews] = useState<InterviewsData>({ slots: [], links: [] });
+  const [interviews, setInterviews] = useState<InterviewsData>(NO_INTERVIEWS);
   const today = todayKey();
 
   const load = useCallback(async () => {
@@ -239,7 +241,7 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
   }
 
   async function removeJob(j: JobInfo) {
-    if (!window.confirm(`Excluir a vaga “${j.title}”? Os candidatos e as entrevistas marcadas continuam; os links e os horários livres só dela saem.`)) return;
+    if (!window.confirm(`Excluir a vaga “${j.title}”? Os candidatos e as entrevistas marcadas continuam; os horários só dela saem.`)) return;
     try {
       await call(`/api/frequencia/selecao/vagas/${j.id}`, "DELETE");
       await load();
@@ -268,8 +270,8 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
     <div className="flex flex-col gap-4">
       <SectorSlider
         options={[
+          { key: "entrevistas", label: "Entrevistas", count: upcoming },
           { key: "quadro", label: "Quadro", count: inProcess },
-          { key: "entrevistas", label: "Calendário de entrevistas", count: upcoming },
           { key: "funil", label: "Funil das vagas", count: openJobs },
           { key: "devolutivas", label: "Devolutivas", count: pending },
           { key: "banco", label: "Banco de talentos", count: pool },

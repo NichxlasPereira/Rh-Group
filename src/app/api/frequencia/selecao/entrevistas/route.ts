@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireFrequenciaUser } from "@/lib/frequenciaAccess";
 import { InterviewError, bookByHr, loadInterviews } from "@/lib/interviewsServer";
 
-/** Calendário de entrevistas: horários (livres e marcados) e links em uso. */
+/** Entrevistas: horários da semana, datas livres e marcadas e o link permanente. */
 export async function GET() {
   const auth = await requireFrequenciaUser();
   if ("response" in auth) return auth.response;

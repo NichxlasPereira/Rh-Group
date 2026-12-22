@@ -10,28 +10,30 @@ import {
   IconCalendarPlus,
   IconChevronLeft,
   IconChevronRight,
+  IconArrowUpRight,
   IconClock,
   IconCopy,
   IconLink,
+  IconPlus,
   IconTrash,
   IconUserPlus,
+  IconX,
 } from "../icons";
 import { MONTH_NAMES } from "@/lib/birthdays";
 import { addDays, ymd } from "@/lib/calendar";
 import { CandidateInfo, JobInfo, STAGE_SHORT, brDate } from "@/lib/selecao";
 import {
-  DEFAULT_LINK_DAYS,
+  ALL_JOBS,
   InterviewsData,
-  LINK_DAYS,
-  LinkInfo,
-  MIN_NOTICE_MS,
-  SLOT_GAPS,
-  SLOT_MINUTES,
+  OldLinkInfo,
   SlotInfo,
+  WINDOW_DAYS,
+  WeeklyInfo,
   brDay,
   brTime,
+  isOnline,
   longDay,
-  planSlots,
+  placeLabel,
   shortWhen,
   weekdayOf,
 } from "@/lib/interviews";
@@ -41,17 +43,16 @@ const BASE = "/api/frequencia/selecao/entrevistas";
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const MAX_CHIPS = 3;
 const MAX_NEXT = 5;
+const buttonClass = "!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]";
+const linkButtonClass =
+  "inline-flex h-10 items-center gap-2 rounded-[10px] border border-border-strong px-4 text-[13px] font-semibold text-ink transition hover:border-ink hover:bg-ink hover:text-bg";
 const selectClass = `${inputClass(false)} h-10`;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const minutesLabel = (m: number) => (m < 60 ? `${m} min` : m === 60 ? "1 hora" : m % 60 ? `${Math.floor(m / 60)}h${m % 60}` : `${m / 60} horas`);
-const duration = (s: SlotInfo) => Math.round((Date.parse(s.end) - Date.parse(s.start)) / 60_000);
-
-/** Quantos horários livres o candidato vê num link desta vaga (ou geral), como na página dele. */
-function offeredCount(free: SlotInfo[], jobId: string | null, now: string): number {
-  const from = new Date(Date.parse(now) + MIN_NOTICE_MS).toISOString();
-  return new Set(free.filter((s) => s.start >= from && (!s.jobId || s.jobId === jobId)).map((s) => `${s.start}|${s.end}`)).size;
-}
+/** Dias da semana na ordem de trabalho: segunda a domingo. */
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const WEEKDAY_NAMES = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const EVERY = ["todo domingo", "toda segunda", "toda terça", "toda quarta", "toda quinta", "toda sexta", "todo sábado"];
 
 /** "Hoje", "Amanhã" ou "qua, 30/12". */
 function relativeDay(day: string, today: string): string {
@@ -68,14 +69,14 @@ interface Props {
   onOpenCandidate: (id: string) => void;
 }
 
-/** Calendário das entrevistas: horários abertos, quem marcou cada um e os links para os candidatos. */
+/** Entrevistas: o link permanente, os horários da semana e o calendário com quem já marcou. */
 export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandidate }: Props) {
   const [now] = useState(() => new Date().toISOString());
   const today = brDay(now);
   const [month, setMonth] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }));
   const [selected, setSelected] = useState(today);
-  const [addingFrom, setAddingFrom] = useState<string | null>(null);
-  const [linkOpen, setLinkOpen] = useState(false);
+  const [adding, setAdding] = useState<number[] | null>(null);
+  const [editing, setEditing] = useState<WeeklyInfo | null>(null);
   const [booking, setBooking] = useState<SlotInfo | "new" | null>(null);
   const [moving, setMoving] = useState<SlotInfo | null>(null);
   const [canceling, setCanceling] = useState<SlotInfo | null>(null);
@@ -103,6 +104,8 @@ export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandida
   }, [data.slots, now]);
 
   const free = useMemo(() => data.slots.filter((s) => !s.booking && s.start > now), [data.slots, now]);
+  // Vaga pausada ou fechada: o candidato não vê os horários dela.
+  const offered = free.filter((s) => !s.jobId || jobs.some((j) => j.id === s.jobId && j.status === "aberta")).length;
   const upcoming = useMemo(() => data.slots.filter((s) => s.booking && s.end > now), [data.slots, now]);
   const day = byDay.get(selected) ?? { booked: [], free: [] };
   const daySlots = [...day.booked, ...day.free].sort((a, b) => a.start.localeCompare(b.start));
@@ -120,21 +123,21 @@ export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandida
   async function removeFree(slots: SlotInfo[]) {
     const question =
       slots.length === 1
-        ? `Excluir o horário livre de ${shortWhen(slots[0].start)}?`
-        : `Excluir os ${slots.length} horários livres de ${longDay(selected).toLowerCase()}? As entrevistas marcadas continuam.`;
+        ? `Tirar o horário de ${shortWhen(slots[0].start)}?${slots[0].weekly ? " Só esta data sai; as outras semanas não mudam." : ""}`
+        : `Tirar os ${slots.length} horários livres de ${longDay(selected).toLowerCase()}? As entrevistas marcadas continuam, e as outras semanas não mudam.`;
     if (!window.confirm(question)) return;
     try {
       const res = await call<{ deleted: number; data: InterviewsData }>(`${BASE}/horarios`, "DELETE", { ids: slots.map((s) => s.id) });
       onChange(res.data);
       if (res.deleted < slots.length) toast("Algum horário já tinha sido marcado por um candidato e foi mantido.");
-      else toast.success(res.deleted === 1 ? "Horário excluído." : "Horários excluídos.");
+      else toast.success(res.deleted === 1 ? "Horário tirado da agenda." : "Horários tirados da agenda.");
     } catch (err) {
       errorToast(err);
     }
   }
 
-  async function closeLink(l: LinkInfo) {
-    if (!window.confirm(`Encerrar o link “${l.title}”? Quem abrir não consegue mais agendar. As entrevistas já marcadas continuam.`)) return;
+  async function closeLink(l: OldLinkInfo) {
+    if (!window.confirm(`Encerrar o link antigo “${l.title}”? Quem abrir não consegue mais agendar. As entrevistas já marcadas continuam.`)) return;
     try {
       onChange(await call<InterviewsData>(`${BASE}/links/${l.id}`, "DELETE"));
       toast.success("Link encerrado.");
@@ -145,31 +148,16 @@ export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandida
 
   return (
     <div className="flex flex-col gap-4">
+      <LinkBar token={data.linkToken} free={offered} />
+
+      <WeeklyCard weekly={data.weekly} onAdd={setAdding} onEdit={setEditing} />
+
       <div className="flex flex-wrap items-center gap-2.5">
         <p className="min-w-0 flex-1 basis-60 text-[13px] text-muted">
-          {plural(upcoming.length, "entrevista marcada", "entrevistas marcadas")} · {plural(free.length, "horário livre", "horários livres")}. Horários de
-          Brasília.
+          {plural(upcoming.length, "entrevista marcada", "entrevistas marcadas")} · {plural(free.length, "horário livre", "horários livres")} até{" "}
+          {brDate(data.until).slice(0, 5)}. Horários de Brasília.
         </p>
-        {/* Na ordem de uso. Sem horário livre o link abriria vazio: o destaque fica em abrir horários. */}
-        <Button
-          type="button"
-          variant={free.length ? "ghost" : "primary"}
-          onClick={() => setAddingFrom(selected < today ? today : selected)}
-          className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]"
-        >
-          <IconCalendarPlus className="h-4 w-4" />
-          Abrir horários
-        </Button>
-        <Button
-          type="button"
-          variant={free.length ? "primary" : "ghost"}
-          onClick={() => setLinkOpen(true)}
-          className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]"
-        >
-          <IconLink className="h-4 w-4" />
-          Gerar link
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => setBooking("new")} className="!h-10 !rounded-[10px] !px-4 !py-0 text-[13px]">
+        <Button type="button" variant="ghost" onClick={() => setBooking("new")} className={buttonClass}>
           <IconUserPlus className="h-4 w-4" />
           Marcar entrevista
         </Button>
@@ -280,16 +268,17 @@ export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandida
                   onClick={() => void removeFree(day.free)}
                   className="shrink-0 text-xs font-semibold text-muted underline-offset-2 hover:text-critical hover:underline"
                 >
-                  Excluir livres
+                  Tirar livres
                 </button>
               )}
             </header>
             {daySlots.length === 0 ? (
               <EmptyDay
-                past={selected < today}
+                text={emptyText(selected, today, data)}
+                addLabel={selected < today ? null : `Adicionar horário ${EVERY[weekdayOf(selected)]}`}
                 next={upcoming}
                 today={today}
-                onAdd={() => setAddingFrom(selected)}
+                onAdd={() => setAdding([weekdayOf(selected)])}
                 onGo={(s) => goTo(brDay(s.start))}
               />
             ) : (
@@ -310,24 +299,18 @@ export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandida
             )}
           </section>
 
-          <section className={cardClass}>
-            <header className="border-b border-border px-4 py-3">
-              <h2 className="font-display text-[15px] font-semibold text-ink">Links em uso</h2>
-              <p className="text-xs text-muted">Um mesmo link serve para vários candidatos.</p>
-            </header>
-            {data.links.length === 0 ? (
-              <p className="px-4 py-5 text-sm text-muted">Nenhum link ainda. Abra os horários e use “Gerar link”.</p>
-            ) : (
+          {data.oldLinks.length > 0 && (
+            <section className={cardClass}>
+              <header className="border-b border-border px-4 py-3">
+                <h2 className="font-display text-[15px] font-semibold text-ink">Links antigos</h2>
+                <p className="text-xs text-muted">Ainda abrem até vencer. Quem já marcou por eles continua marcado.</p>
+              </header>
               <ul className="flex flex-col">
-                {data.links.map((l) => (
+                {data.oldLinks.map((l) => (
                   <li key={l.id} className="flex items-center gap-3 border-t border-border px-4 py-3 first:border-t-0">
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-sm font-semibold text-ink">{l.jobId ? l.jobTitle : "Geral, sem vaga"}</span>
-                      {l.title !== l.jobTitle && <span className="truncate text-xs text-muted">O candidato vê “{l.title}”</span>}
-                      <LinkOffer active={l.active} offered={offeredCount(free, l.jobId, now)} />
-                      <span className="text-xs text-muted">
-                        {plural(l.bookings, "agendamento", "agendamentos")} · vale até {brDate(brDay(l.expiresAt)).slice(0, 5)}
-                      </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-semibold text-ink">{l.jobTitle ?? l.title}</span>
+                      <span className="text-xs text-muted">vale até {brDate(brDay(l.expiresAt)).slice(0, 5)}</span>
                     </span>
                     <button
                       type="button"
@@ -339,31 +322,41 @@ export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandida
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          )}
         </div>
       </div>
 
-      {addingFrom && (
-        <SlotsModal
-          from={addingFrom}
+      {adding && (
+        <WeeklyModal
+          weekdays={adding}
           jobs={jobs}
-          known={data.slots}
-          onClose={() => setAddingFrom(null)}
-          onSaved={(next, firstDay) => {
-            setAddingFrom(null);
+          weekly={data.weekly}
+          onClose={() => setAdding(null)}
+          onSaved={(next) => {
+            setAdding(null);
             onChange(next);
-            goTo(firstDay);
           }}
         />
       )}
-      {linkOpen && <LinkModal jobs={jobs} free={free} now={now} onClose={() => setLinkOpen(false)} onChange={onChange} />}
+      {editing && (
+        <EditWeeklyModal
+          rule={editing}
+          jobs={jobs}
+          onClose={() => setEditing(null)}
+          onSaved={(next) => {
+            setEditing(null);
+            onChange(next);
+          }}
+        />
+      )}
       {booking && (
         <BookModal
           slot={booking === "new" ? null : booking}
           day={selected < today ? today : selected}
           free={free}
           candidates={candidates}
+          meet={lastMeet(data.weekly)}
           busy={new Set(upcoming.map((s) => s.booking!.candidateId))}
           onClose={() => setBooking(null)}
           onSaved={(next) => {
@@ -376,6 +369,7 @@ export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandida
         <MoveModal
           slot={moving}
           free={free}
+          meet={lastMeet(data.weekly)}
           onClose={() => setMoving(null)}
           onSaved={(next) => {
             const id = moving.booking!.id;
@@ -400,15 +394,28 @@ export function InterviewsView({ data, jobs, candidates, onChange, onOpenCandida
   );
 }
 
-/** Dia sem nada: oferece abrir horários nele e mostra as próximas entrevistas. */
+/** Por que o dia está vazio. */
+function emptyText(day: string, today: string, data: InterviewsData): string {
+  if (day < today) return "Nenhuma entrevista foi feita neste dia.";
+  const closed = data.closed.find((c) => c.day === day);
+  if (closed) return `${closed.title}: sem entrevistas neste dia.`;
+  if (day > data.until && data.weekly.some((w) => w.weekday === weekdayOf(day))) {
+    return `Os horários deste dia abrem em ${brDate(addDays(day, 1 - WINDOW_DAYS)).slice(0, 5)}.`;
+  }
+  return "Nada marcado neste dia.";
+}
+
+/** Dia sem nada: oferece um horário semanal e mostra as próximas entrevistas. */
 function EmptyDay({
-  past,
+  text,
+  addLabel,
   next,
   today,
   onAdd,
   onGo,
 }: {
-  past: boolean;
+  text: string;
+  addLabel: string | null;
   next: SlotInfo[];
   today: string;
   onAdd: () => void;
@@ -417,11 +424,11 @@ function EmptyDay({
   return (
     <>
       <div className="flex flex-col items-center gap-3 px-4 py-6 text-center">
-        <p className="text-sm text-muted">{past ? "Nenhuma entrevista foi feita neste dia." : "Nada marcado neste dia."}</p>
-        {!past && (
+        <p className="text-sm text-muted">{text}</p>
+        {addLabel && (
           <Button type="button" variant="ghost" onClick={onAdd} className="!h-9 !rounded-[10px] !px-3.5 !py-0 text-[13px]">
             <IconCalendarPlus className="h-4 w-4" />
-            Abrir horários neste dia
+            {addLabel}
           </Button>
         )}
       </div>
@@ -455,13 +462,6 @@ function EmptyDay({
   );
 }
 
-/** O que o candidato encontra se abrir o link agora. */
-function LinkOffer({ active, offered }: { active: boolean; offered: number }) {
-  if (!active) return <span className="text-xs font-semibold text-warn">Parado: a vaga não está aberta</span>;
-  if (!offered) return <span className="text-xs font-semibold text-warn">Sem horário livre: abra mais horários</span>;
-  return <span className="text-xs font-semibold text-ok">{plural(offered, "horário livre", "horários livres")}</span>;
-}
-
 function SlotRow({
   s,
   past,
@@ -481,13 +481,10 @@ function SlotRow({
 }) {
   const b = s.booking;
   const link = "text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline";
-  const details = [b ? b.jobTitle : s.jobTitle ? `só ${s.jobTitle}` : null, s.interviewer ? `com ${s.interviewer}` : null].filter(Boolean).join(" · ");
+  const details = [b ? b.jobTitle : (s.jobTitle ?? ALL_JOBS), placeLabel(s.location), s.interviewer ? `com ${s.interviewer}` : null].filter(Boolean).join(" · ");
   return (
     <li className="flex gap-3 border-t border-border px-4 py-3 first:border-t-0">
-      <span className="flex w-11 shrink-0 flex-col font-mono tabular-nums">
-        <span className={`text-[13px] font-bold ${b ? "text-ink" : "text-muted"}`}>{brTime(s.start)}</span>
-        <span className="text-[11px] text-muted">{brTime(s.end)}</span>
-      </span>
+      <span className={`w-11 shrink-0 font-mono text-[13px] font-bold tabular-nums ${b ? "text-ink" : "text-muted"}`}>{brTime(s.start)}</span>
       {b ? (
         <span className={`flex min-w-0 flex-1 flex-col gap-0.5 ${past ? "opacity-70" : ""}`}>
           <button type="button" onClick={() => onOpen(b.candidateId)} title="Abrir o cartão" className="truncate text-left text-sm font-semibold text-ink hover:underline">
@@ -495,7 +492,14 @@ function SlotRow({
           </button>
           <span className="text-xs text-muted">{[STAGE_SHORT[b.stage], details].filter(Boolean).join(" · ")}</span>
           {b.contact && <span className="break-words text-xs text-muted">{b.contact}</span>}
-          {s.location && <span className="break-words text-xs text-muted">{s.location}</span>}
+          {s.location &&
+            (isOnline(s.location) ? (
+              <a href={s.location} target="_blank" rel="noopener noreferrer" className="break-all text-xs text-ink underline underline-offset-2">
+                {s.location}
+              </a>
+            ) : (
+              <span className="break-words text-xs text-muted">{s.location}</span>
+            ))}
           <span className="text-xs text-muted">{b.byCandidate ? "Agendou pelo link" : `Marcada por ${b.createdBy}`}</span>
           {!past && (
             <span className="mt-1 flex gap-3">
@@ -520,7 +524,7 @@ function SlotRow({
           <button
             type="button"
             onClick={onRemove}
-            aria-label={`Excluir o horário livre das ${brTime(s.start)}`}
+            aria-label={`Tirar o horário livre das ${brTime(s.start)}`}
             className="self-start rounded-[8px] p-1.5 text-muted transition hover:bg-surface-2 hover:text-critical"
           >
             <IconTrash className="h-4 w-4" />
@@ -531,64 +535,205 @@ function SlotRow({
   );
 }
 
-// ---------------------------------------------------------------- abrir horários
+// ---------------------------------------------------------------- link permanente
 
-const LAST_BATCH = "rhgroup:entrevistas:horarios";
-/** Horas, duração e local do último lote ficam lembrados neste computador. */
-function lastBatch(): Partial<{ startTime: string; endTime: string; minutes: number; gap: number; interviewer: string; location: string }> {
-  try {
-    return JSON.parse(localStorage.getItem(LAST_BATCH) ?? "{}") ?? {};
-  } catch {
-    return {};
-  }
+function LinkBar({ token, free }: { token: string; free: number }) {
+  // O endereço só existe no navegador: no servidor não há window.
+  const url = `${typeof window === "undefined" ? "" : window.location.origin}/entrevista/${token}`;
+  const message = `Olá! Escolha pelo link o melhor horário para a sua entrevista na CFFGROUP: ${url}`;
+  return (
+    <section className={`${cardClass} flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5`}>
+      <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
+        <h2 className="flex items-center gap-2 font-display text-[15px] font-semibold text-ink">
+          <IconLink className="h-4 w-4 text-muted" />
+          Link de agendamento
+        </h2>
+        <p className="truncate font-mono text-xs text-ink">{url}</p>
+        <p className={`text-xs ${free ? "text-muted" : "font-semibold text-warn"}`}>
+          {free ? "Sempre o mesmo, para todas as vagas e todos os candidatos." : "Sem horário livre agora: quem abrir o link não consegue marcar."}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          className={buttonClass}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              toast.success("Link copiado.");
+            } catch {
+              toast.error("Não foi possível copiar. Selecione o link e copie.");
+            }
+          }}
+        >
+          <IconCopy className="h-4 w-4" />
+          Copiar link
+        </Button>
+        <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className={linkButtonClass}>
+          WhatsApp
+        </a>
+        <a href={url} target="_blank" rel="noopener noreferrer" className={linkButtonClass}>
+          <IconArrowUpRight className="h-4 w-4" />
+          Abrir
+        </a>
+      </div>
+    </section>
+  );
 }
 
-function SlotsModal({
-  from,
+// ---------------------------------------------------------------- horários da semana
+
+/** Link de chamada já usado, para não colar de novo a cada horário. */
+const lastMeet = (weekly: WeeklyInfo[]) => weekly.find((w) => isOnline(w.location))?.location ?? "";
+
+function WeeklyCard({ weekly, onAdd, onEdit }: { weekly: WeeklyInfo[]; onAdd: (weekdays: number[]) => void; onEdit: (w: WeeklyInfo) => void }) {
+  return (
+    <section className={cardClass}>
+      <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+        <div className="min-w-0 flex-1 basis-56">
+          <h2 className="font-display text-[15px] font-semibold text-ink">Horários da semana</h2>
+          <p className="text-xs text-muted">Repetem toda semana, menos em feriados e recessos. O candidato vê as próximas duas semanas.</p>
+        </div>
+        <Button type="button" variant={weekly.length ? "ghost" : "primary"} onClick={() => onAdd([])} className={buttonClass}>
+          <IconPlus className="h-4 w-4" />
+          Adicionar horários
+        </Button>
+      </header>
+      <div className="grid gap-px bg-border md:grid-cols-7">
+        {WEEK.map((d) => {
+          const times = weekly.filter((w) => w.weekday === d);
+          return (
+            <div key={d} className="flex min-w-0 items-start gap-2 bg-surface px-3 py-2.5 md:flex-col md:items-stretch">
+              <div className="flex w-20 shrink-0 items-center justify-between pt-1 md:w-auto md:pt-0">
+                <h3 className="text-xs font-semibold text-muted">{WEEKDAY_NAMES[d]}</h3>
+                <button
+                  type="button"
+                  aria-label={`Adicionar horário ${EVERY[d]}`}
+                  title={`Adicionar horário ${EVERY[d]}`}
+                  onClick={() => onAdd([d])}
+                  className="rounded-[7px] p-1 text-muted transition hover:bg-surface-2 hover:text-ink"
+                >
+                  <IconPlus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <ul className="flex min-w-0 flex-1 flex-col gap-1.5">
+                {times.map((w) => (
+                  <li key={w.id} className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(w)}
+                      title="Mudar ou remover"
+                      className="flex w-full min-w-0 flex-col rounded-[9px] border border-border bg-surface-2 px-2.5 py-1.5 text-left transition hover:border-border-strong"
+                    >
+                      <span className="flex items-baseline justify-between gap-1.5">
+                        <span className="text-[13px] font-bold tabular-nums text-ink">{w.time}</span>
+                        <span className="truncate text-[11px] font-semibold text-muted">{placeLabel(w.location)}</span>
+                      </span>
+                      <span className="truncate text-[11px] text-muted">{w.jobId ? w.jobTitle : "Todas as vagas"}</span>
+                      {!w.offered && <span className="text-[11px] font-semibold text-warn">Vaga não aberta</span>}
+                    </button>
+                  </li>
+                ))}
+                {times.length === 0 && <li className="pt-1 text-xs text-muted/70 md:pt-0">Sem horários</li>}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+interface Place {
+  online: boolean;
+  meetUrl: string;
+}
+function PlaceFields({ value, onChange }: { value: Place; onChange: (v: Place) => void }) {
+  return (
+    <>
+      <fieldset className="flex flex-col gap-1.5 text-sm">
+        <legend className="mb-1.5 font-medium text-ink">Formato</legend>
+        <div className="grid grid-cols-2 gap-1 rounded-[10px] border border-border bg-surface-2 p-1">
+          {([false, true] as const).map((online) => (
+            <button
+              key={String(online)}
+              type="button"
+              aria-pressed={value.online === online}
+              onClick={() => onChange({ ...value, online })}
+              className={`rounded-[8px] px-3 py-2 text-[13px] font-semibold transition ${value.online === online ? "bg-ink text-bg" : "text-muted hover:text-ink"}`}
+            >
+              {online ? "Online" : "Presencial"}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {value.online && (
+        <Field label="Link do Meet" hint="O candidato recebe o link depois de confirmar o horário.">
+          <input
+            inputMode="url"
+            value={value.meetUrl}
+            maxLength={300}
+            onChange={(e) => onChange({ ...value, meetUrl: e.target.value })}
+            placeholder="https://meet.google.com/abc-defg-hij"
+            className={inputClass(false)}
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+
+function JobField({ jobs, value, onChange }: { jobs: JobInfo[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label="Vaga" hint={value ? undefined : "O candidato escolhe entre as vagas abertas."}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
+        <option value="">{ALL_JOBS}</option>
+        {jobs
+          .filter((j) => j.status === "aberta" || j.id === value)
+          .map((j) => (
+            <option key={j.id} value={j.id}>
+              {j.title}
+            </option>
+          ))}
+      </Select>
+    </Field>
+  );
+}
+
+function WeeklyModal({
+  weekdays: initial,
   jobs,
-  known,
+  weekly,
   onClose,
   onSaved,
 }: {
-  from: string;
+  weekdays: number[];
   jobs: JobInfo[];
-  known: SlotInfo[];
+  weekly: WeeklyInfo[];
   onClose: () => void;
-  onSaved: (data: InterviewsData, firstDay: string) => void;
+  onSaved: (data: InterviewsData) => void;
 }) {
-  const [form, setForm] = useState(() => ({
-    from,
-    to: from,
-    weekdays: [1, 2, 3, 4, 5],
-    startTime: "09:00",
-    endTime: "12:00",
-    minutes: 30,
-    gap: 0,
-    jobId: "",
-    interviewer: "",
-    location: "",
-    ...lastBatch(),
-  }));
+  const [weekdays, setWeekdays] = useState(initial);
+  const [times, setTimes] = useState<string[]>([]);
+  const [time, setTime] = useState("");
+  const [jobId, setJobId] = useState("");
+  const [place, setPlace] = useState<Place>({ online: false, meetUrl: lastMeet(weekly) });
   const [saving, setSaving] = useState(false);
-  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  const plan = planSlots(form);
-  const range = form.to > form.from;
-  const people = [...new Set(known.map((s) => s.interviewer).filter((n): n is string => !!n))];
+  // A hora digitada vale mesmo sem clicar em "Mais uma hora".
+  const all = [...new Set(time ? [...times, time] : times)].sort();
+  const total = weekdays.length * all.length;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if ("error" in plan) return void toast.error(plan.error);
+    if (!weekdays.length) return void toast.error("Escolha pelo menos um dia da semana.");
+    if (!all.length) return void toast.error("Informe pelo menos uma hora.");
     setSaving(true);
     try {
-      const res = await call<{ created: number; skipped: number; data: InterviewsData }>(`${BASE}/horarios`, "POST", form);
-      const { startTime, endTime, minutes, gap, interviewer, location } = form;
-      try {
-        localStorage.setItem(LAST_BATCH, JSON.stringify({ startTime, endTime, minutes, gap, interviewer, location }));
-      } catch {}
-      const skipped = res.skipped ? ` ${plural(res.skipped, "já existia e foi pulado", "já existiam e foram pulados")}.` : "";
-      if (res.created) toast.success(`${plural(res.created, "horário aberto", "horários abertos")}.${skipped}`);
+      const res = await call<{ created: number; skipped: number; data: InterviewsData }>(`${BASE}/horarios`, "POST", { weekdays, times: all, jobId, ...place });
+      const skipped = res.skipped ? ` ${plural(res.skipped, "já existia e ficou como estava", "já existiam e ficaram como estavam")}.` : "";
+      if (res.created) toast.success(`${plural(res.created, "horário adicionado", "horários adicionados")}.${skipped}`);
       else toast(`Nenhum horário novo.${skipped}`);
-      onSaved(res.data, brDay(plan.slots[0].start));
+      onSaved(res.data);
     } catch (err) {
       errorToast(err);
     } finally {
@@ -600,266 +745,134 @@ function SlotsModal({
     <Modal
       open
       onClose={onClose}
-      title="Abrir horários"
+      title="Adicionar horários"
       footer={
         <>
           <Button variant="ghost" type="button" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" form="entrevistas-horarios" disabled={saving || "error" in plan}>
-            {saving ? "Abrindo…" : "error" in plan ? "Abrir horários" : `Abrir ${plural(plan.slots.length, "horário", "horários")}`}
+          <Button type="submit" form="entrevistas-semana" disabled={saving}>
+            {saving ? "Adicionando…" : total > 1 ? `Adicionar ${total} horários` : "Adicionar"}
           </Button>
         </>
       }
     >
-      <form id="entrevistas-horarios" onSubmit={submit} className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Do dia">
-            <input
-              type="date"
-              value={form.from}
-              onChange={(e) => set({ from: e.target.value, ...(form.to < e.target.value ? { to: e.target.value } : {}) })}
-              className={inputClass(false)}
-            />
-          </Field>
-          <Field label="Até o dia">
-            <input type="date" value={form.to} min={form.from} onChange={(e) => set({ to: e.target.value })} className={inputClass(false)} />
-          </Field>
-        </div>
-        {range && (
-          <div className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-ink">Dias da semana</span>
-            <div className="flex flex-wrap gap-1.5">
-              {WEEKDAYS.map((w, i) => {
-                const on = form.weekdays.includes(i);
-                return (
-                  <button
-                    key={w}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => set({ weekdays: on ? form.weekdays.filter((d) => d !== i) : [...form.weekdays, i] })}
-                    className={`rounded-full px-3 py-1.5 text-[12.5px] transition ${
-                      on ? "bg-ink font-bold text-bg" : "border border-border-strong font-semibold text-muted hover:text-ink"
-                    }`}
-                  >
-                    {w}
-                  </button>
-                );
-              })}
-            </div>
+      <form id="entrevistas-semana" onSubmit={submit} className="flex flex-col gap-4">
+        <fieldset className="flex flex-col gap-1.5 text-sm">
+          <legend className="mb-1.5 font-medium text-ink">Dias da semana</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {WEEK.map((d) => {
+              const on = weekdays.includes(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={WEEKDAY_NAMES[d]}
+                  onClick={() => setWeekdays(on ? weekdays.filter((x) => x !== d) : [...weekdays, d])}
+                  className={`rounded-full px-3 py-1.5 text-[12.5px] transition ${
+                    on ? "bg-ink font-bold text-bg" : "border border-border-strong font-semibold text-muted hover:text-ink"
+                  }`}
+                >
+                  {WEEKDAYS[d]}
+                </button>
+              );
+            })}
           </div>
-        )}
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Das">
-            <input type="time" value={form.startTime} onChange={(e) => set({ startTime: e.target.value })} className={inputClass(false)} />
+        </fieldset>
+        <div className="flex flex-col gap-2">
+          <Field label="Hora">
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={inputClass(false)} />
           </Field>
-          <Field label="Até as">
-            <input type="time" value={form.endTime} onChange={(e) => set({ endTime: e.target.value })} className={inputClass(false)} />
-          </Field>
-          <Field label="Duração da entrevista">
-            <Select value={form.minutes} onChange={(e) => set({ minutes: Number(e.target.value) })} className={selectClass}>
-              {SLOT_MINUTES.map((m) => (
-                <option key={m} value={m}>
-                  {minutesLabel(m)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Intervalo entre elas">
-            <Select value={form.gap} onChange={(e) => set({ gap: Number(e.target.value) })} className={selectClass}>
-              {SLOT_GAPS.map((m) => (
-                <option key={m} value={m}>
-                  {m ? minutesLabel(m) : "Sem intervalo"}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <Field label="Vale para" hint="Horários de todas as vagas aparecem em qualquer link.">
-          <Select value={form.jobId} onChange={(e) => set({ jobId: e.target.value })} className={selectClass}>
-            <option value="">Todas as vagas</option>
-            {jobs
-              .filter((j) => j.status === "aberta")
-              .map((j) => (
-                <option key={j.id} value={j.id}>
-                  Só {j.title}
-                </option>
-              ))}
-          </Select>
-        </Field>
-        <Field label="Local ou link da reunião (opcional)" hint="O candidato vê depois de confirmar o horário.">
-          <input
-            value={form.location}
-            maxLength={300}
-            onChange={(e) => set({ location: e.target.value })}
-            placeholder="Endereço da empresa ou link da chamada"
-            className={inputClass(false)}
-          />
-        </Field>
-        <Field label="Quem entrevista (opcional)" hint="Só o RH vê. Pessoas diferentes podem atender na mesma hora.">
-          <input
-            list="entrevistas-quem"
-            value={form.interviewer}
-            maxLength={80}
-            onChange={(e) => set({ interviewer: e.target.value })}
-            className={inputClass(false)}
-          />
-          <datalist id="entrevistas-quem">
-            {people.map((p) => (
-              <option key={p} value={p} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {times.map((t) => (
+              <span key={t} className="inline-flex items-center gap-1 rounded-full bg-surface-2 py-1 pl-3 pr-1.5 text-[13px] font-semibold tabular-nums text-ink">
+                {t}
+                <button
+                  type="button"
+                  aria-label={`Tirar ${t}`}
+                  onClick={() => setTimes(times.filter((x) => x !== t))}
+                  className="rounded-full p-1 text-muted transition hover:text-critical"
+                >
+                  <IconX className="h-3 w-3" />
+                </button>
+              </span>
             ))}
-          </datalist>
-        </Field>
-        <p className={`rounded-[10px] px-3 py-2 text-xs ${"error" in plan ? "bg-warn-soft text-warn" : "bg-surface-2 text-muted"}`}>
-          {"error" in plan
-            ? plan.error
-            : `${plural(plan.slots.length, "horário", "horários")} em ${plural(new Set(plan.slots.map((s) => brDay(s.start))).size, "dia", "dias")}.${
-                plan.holidays.length ? ` Feriados pulados: ${plan.holidays.join(", ")}.` : ""
-              }`}
-        </p>
+            <button
+              type="button"
+              disabled={!time}
+              onClick={() => {
+                setTimes(all);
+                setTime("");
+              }}
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12.5px] font-semibold text-ink transition hover:bg-surface-2 disabled:text-muted disabled:hover:bg-transparent"
+            >
+              <IconPlus className="h-3.5 w-3.5" />
+              Mais uma hora
+            </button>
+          </div>
+        </div>
+        <JobField jobs={jobs} value={jobId} onChange={setJobId} />
+        <PlaceFields value={place} onChange={setPlace} />
       </form>
     </Modal>
   );
 }
 
-// ---------------------------------------------------------------- link
-
-function LinkModal({
-  jobs,
-  free,
-  now,
-  onClose,
-  onChange,
-}: {
-  jobs: JobInfo[];
-  free: SlotInfo[];
-  now: string;
-  onClose: () => void;
-  onChange: (data: InterviewsData) => void;
-}) {
-  const open = jobs.filter((j) => j.status === "aberta");
-  const [jobId, setJobId] = useState("");
-  const [title, setTitle] = useState("Entrevista");
-  const [days, setDays] = useState(DEFAULT_LINK_DAYS);
-  const [url, setUrl] = useState<string | null>(null);
+function EditWeeklyModal({ rule, jobs, onClose, onSaved }: { rule: WeeklyInfo; jobs: JobInfo[]; onClose: () => void; onSaved: (data: InterviewsData) => void }) {
+  const [jobId, setJobId] = useState(rule.jobId ?? "");
+  const [place, setPlace] = useState<Place>({ online: isOnline(rule.location), meetUrl: rule.location ?? "" });
   const [saving, setSaving] = useState(false);
-  const offered = offeredCount(free, jobId || null, now);
+  const url = `${BASE}/horarios/${rule.id}`;
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
+  async function run(action: () => Promise<InterviewsData>) {
     setSaving(true);
     try {
-      const res = await call<{ url: string; data: InterviewsData }>(`${BASE}/links`, "POST", { jobId: jobId || null, title, days });
-      setUrl(res.url);
-      onChange(res.data);
+      onSaved(await action());
     } catch (err) {
       errorToast(err);
     } finally {
       setSaving(false);
     }
   }
-
-  if (url) {
-    const message = `Olá! Escolha pelo link o melhor dia e horário para a sua entrevista na CFFGROUP: ${url}`;
-    return (
-      <Modal
-        open
-        onClose={onClose}
-        title="Link para os candidatos"
-        footer={
-          <Button type="button" onClick={onClose}>
-            Pronto
-          </Button>
-        }
-      >
-        <div className="flex flex-col gap-3 text-sm">
-          <p className="text-muted">
-            Envie para os candidatos: cada um escolhe um horário livre, sem senha, e entra sozinho na Fase 1 do quadro.{" "}
-            <strong className="text-ink">Por segurança, o link só é mostrado agora</strong>. Se perder, gere outro: os anteriores continuam valendo até
-            vencer ou você encerrar.
-          </p>
-          <input readOnly aria-label="Link" value={url} onFocus={(e) => e.target.select()} className={`${inputClass(false)} font-mono text-xs`} />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              className="!px-4 !py-2 text-xs"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(url);
-                  toast.success("Link copiado.");
-                } catch {
-                  toast.error("Não foi possível copiar. Selecione o link e copie.");
-                }
-              }}
-            >
-              <IconCopy className="h-4 w-4" />
-              Copiar link
-            </Button>
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(message)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center rounded-full border border-border-strong px-4 py-2 text-xs font-semibold text-ink transition hover:bg-ink hover:text-bg"
-            >
-              Enviar pelo WhatsApp
-            </a>
-          </div>
-        </div>
-      </Modal>
-    );
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    void run(async () => {
+      const res = await call<{ booked: number; data: InterviewsData }>(url, "PATCH", { jobId, ...place });
+      toast.success(res.booked ? `Horário atualizado. ${plural(res.booked, "entrevista já marcada mudou", "entrevistas já marcadas mudaram")} também: avise.` : "Horário atualizado.");
+      return res.data;
+    });
+  }
+  function remove() {
+    if (!window.confirm(`Remover o horário das ${rule.time}, ${EVERY[rule.weekday]}? As entrevistas já marcadas continuam.`)) return;
+    void run(async () => {
+      const next = await call<InterviewsData>(url, "DELETE");
+      toast.success("Horário removido.");
+      return next;
+    });
   }
 
   return (
     <Modal
       open
       onClose={onClose}
-      title="Gerar link de agendamento"
+      title={`${WEEKDAY_NAMES[rule.weekday]}, ${rule.time}`}
       footer={
         <>
-          <Button variant="ghost" type="button" onClick={onClose}>
-            Cancelar
+          <Button variant="ghost" type="button" onClick={remove} disabled={saving}>
+            <IconTrash className="h-4 w-4" />
+            Remover
           </Button>
-          <Button type="submit" form="entrevistas-link" disabled={saving}>
-            {saving ? "Gerando…" : "Gerar link"}
+          <Button type="submit" form="entrevistas-semana-editar" disabled={saving}>
+            {saving ? "Salvando…" : "Salvar"}
           </Button>
         </>
       }
     >
-      <form id="entrevistas-link" onSubmit={create} className="flex flex-col gap-4">
-        <Field label="Vaga" hint={jobId ? "O card do candidato entra nesta vaga." : "O card entra sem vaga; você escolhe depois, no cartão."}>
-          <Select
-            value={jobId}
-            onChange={(e) => {
-              setJobId(e.target.value);
-              setTitle(open.find((j) => j.id === e.target.value)?.title ?? "Entrevista");
-            }}
-            className={selectClass}
-          >
-            <option value="">Geral, sem vaga</option>
-            {open.map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.title}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Nome que o candidato vê">
-          <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inputClass(false)} />
-        </Field>
-        <Field label="Validade">
-          <Select value={days} onChange={(e) => setDays(Number(e.target.value))} className={selectClass}>
-            {LINK_DAYS.map((d) => (
-              <option key={d} value={d}>
-                {d} dias
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <p className={`rounded-[10px] px-3 py-2 text-xs ${offered ? "bg-surface-2 text-muted" : "bg-warn-soft text-warn"}`}>
-          {offered
-            ? `Hoje este link mostra ${plural(offered, "horário livre", "horários livres")}. Os que você abrir depois também aparecem nele.`
-            : "Ainda não há horário livre para este link. Os que você abrir depois aparecem nele."}
-        </p>
+      <form id="entrevistas-semana-editar" onSubmit={submit} className="flex flex-col gap-4">
+        <JobField jobs={jobs} value={jobId} onChange={setJobId} />
+        <PlaceFields value={place} onChange={setPlace} />
+        <p className="text-xs text-muted">Vale para todas as próximas semanas. Se mudar o formato ou o link, as entrevistas já marcadas neste horário mudam junto.</p>
       </form>
     </Modal>
   );
@@ -871,11 +884,11 @@ interface When {
   slotId: string;
   day: string;
   time: string;
-  minutes: number;
+  place: Place;
 }
 const OTHER = "outro";
 
-/** Um horário já aberto ou outro dia e hora. */
+/** Um horário livre ou outro dia e hora. */
 function WhenFields({ value, free, onChange }: { value: When; free: SlotInfo[]; onChange: (v: When) => void }) {
   const days = [...new Set(free.map((s) => brDay(s.start)))];
   return (
@@ -889,7 +902,7 @@ function WhenFields({ value, free, onChange }: { value: When; free: SlotInfo[]; 
                 .filter((s) => brDay(s.start) === d)
                 .map((s) => (
                   <option key={s.id} value={s.id}>
-                    {[shortWhen(s.start), minutesLabel(duration(s)), s.interviewer, s.jobTitle ? `só ${s.jobTitle}` : null].filter(Boolean).join(" · ")}
+                    {[shortWhen(s.start), s.jobTitle, placeLabel(s.location)].filter(Boolean).join(" · ")}
                   </option>
                 ))}
             </optgroup>
@@ -897,34 +910,29 @@ function WhenFields({ value, free, onChange }: { value: When; free: SlotInfo[]; 
         </Select>
       </Field>
       {value.slotId === OTHER && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Dia">
-            <input type="date" required value={value.day} onChange={(e) => onChange({ ...value, day: e.target.value })} className={inputClass(false)} />
-          </Field>
-          <Field label="Hora">
-            <input type="time" required value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} className={inputClass(false)} />
-          </Field>
-          <Field label="Duração">
-            <Select value={value.minutes} onChange={(e) => onChange({ ...value, minutes: Number(e.target.value) })} className={selectClass}>
-              {SLOT_MINUTES.map((m) => (
-                <option key={m} value={m}>
-                  {minutesLabel(m)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Dia">
+              <input type="date" required value={value.day} onChange={(e) => onChange({ ...value, day: e.target.value })} className={inputClass(false)} />
+            </Field>
+            <Field label="Hora">
+              <input type="time" required value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} className={inputClass(false)} />
+            </Field>
+          </div>
+          <PlaceFields value={value.place} onChange={(place) => onChange({ ...value, place })} />
+        </>
       )}
     </>
   );
 }
-const whenBody = (w: When) => (w.slotId === OTHER ? { day: w.day, time: w.time, minutes: w.minutes } : { slotId: w.slotId });
+const whenBody = (w: When) => (w.slotId === OTHER ? { day: w.day, time: w.time, ...w.place } : { slotId: w.slotId });
 
 function BookModal({
   slot,
   day,
   free,
   candidates,
+  meet,
   busy,
   onClose,
   onSaved,
@@ -933,6 +941,7 @@ function BookModal({
   day: string;
   free: SlotInfo[];
   candidates: CandidateInfo[];
+  meet: string;
   busy: Set<string>;
   onClose: () => void;
   onSaved: (data: InterviewsData) => void;
@@ -941,7 +950,7 @@ function BookModal({
     .filter((c) => (c.stage === "fase1" || c.stage === "fase2" || c.stage === "fase3") && !busy.has(c.id))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const [candidateId, setCandidateId] = useState("");
-  const [when, setWhen] = useState<When>({ slotId: slot?.id ?? OTHER, day, time: "", minutes: 30 });
+  const [when, setWhen] = useState<When>({ slotId: slot?.id ?? free[0]?.id ?? OTHER, day, time: "", place: { online: false, meetUrl: meet } });
   const [saving, setSaving] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -1014,11 +1023,13 @@ function OldSlotChoice({ slot, value, onChange }: { slot: SlotInfo; value: OldSl
 function MoveModal({
   slot,
   free,
+  meet,
   onClose,
   onSaved,
 }: {
   slot: SlotInfo;
   free: SlotInfo[];
+  meet: string;
   onClose: () => void;
   onSaved: (data: InterviewsData) => void;
 }) {
@@ -1026,7 +1037,7 @@ function MoveModal({
     slotId: free[0]?.id ?? OTHER,
     day: brDay(slot.start),
     time: brTime(slot.start),
-    minutes: SLOT_MINUTES.includes(duration(slot)) ? duration(slot) : 30,
+    place: { online: isOnline(slot.location), meetUrl: isOnline(slot.location) ? slot.location! : meet },
   });
   const [oldSlot, setOldSlot] = useState<OldSlot>("liberar");
   const [saving, setSaving] = useState(false);

@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
       const jobId = byTitle.get(nameKey(old.title));
       if (!jobId) continue;
       await tx.interviewSlot.updateMany({ where: { jobId: old.id }, data: { jobId } });
+      await tx.interviewWeekly.updateMany({ where: { jobId: old.id }, data: { jobId } });
       await tx.interviewLink.updateMany({ where: { jobId: old.id }, data: { jobId } });
       await tx.jobCandidate.updateMany({ where: { jobId: old.id }, data: { jobId } });
     }

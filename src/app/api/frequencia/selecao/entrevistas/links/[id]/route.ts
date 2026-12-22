@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { requireFrequenciaUser } from "@/lib/frequenciaAccess";
-import { loadInterviews } from "@/lib/interviewsServer";
+import { closeOldLink, loadInterviews } from "@/lib/interviewsServer";
 
-/** Encerra o link: ele para de abrir; as entrevistas já marcadas continuam. */
+/** Encerra um link antigo, com validade: ele para de abrir; as entrevistas já marcadas continuam. */
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireFrequenciaUser();
   if ("response" in auth) return auth.response;
   const { id } = await params;
-  await prisma.interviewLink.deleteMany({ where: { id } });
+  await closeOldLink(id);
   return NextResponse.json(await loadInterviews());
 }

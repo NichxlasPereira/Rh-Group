@@ -4,7 +4,7 @@ import { InterviewError, cancelBooking, loadInterviews, moveBooking } from "@/li
 
 type Context = { params: Promise<{ id: string }> };
 
-/** Remarca: { slotId } ou { day, time, minutes }, e oldSlot "liberar" | "remover". */
+/** Remarca: { slotId } ou { day, time, online, meetUrl }, e oldSlot "liberar" | "remover". */
 export async function PATCH(request: NextRequest, { params }: Context) {
   const auth = await requireFrequenciaUser();
   if ("response" in auth) return auth.response;

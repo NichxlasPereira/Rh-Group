@@ -13,7 +13,7 @@ export async function GET(request: NextRequest, { params }: Context) {
   return NextResponse.json(await publicInterviews(link, request.headers.get("x-agendamento")), { headers: NO_STORE });
 }
 
-/** Agenda: { slotId, name, phone, email?, code }. */
+/** Agenda: { slotId, jobId?, name, phone, code }. */
 export async function POST(request: NextRequest, { params }: Context) {
   if (tooManyAttempts(request)) {
     return NextResponse.json({ error: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." }, { status: 429 });
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     return NextResponse.json({ error: "Recarregue a página e tente de novo." }, { status: 400 });
   }
   try {
-    return NextResponse.json({ booking: await bookFromLink(link, body.slotId, guest.data, body.code) }, { status: 201 });
+    return NextResponse.json({ booking: await bookFromLink(link, body.slotId, body.jobId, guest.data, body.code) }, { status: 201 });
   } catch (err) {
     if (err instanceof InterviewError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("Agendamento de entrevista:", err);

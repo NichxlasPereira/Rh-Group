@@ -5,10 +5,9 @@ import toast from "react-hot-toast";
 import { CandidateShell } from "../admission/CandidateShell";
 import { BrandDot } from "../brand";
 import { IconAlertTriangle, IconCalendar, IconCheckCircle, IconShield } from "../icons";
-import { GuestField, PublicBooking, PublicInterviews, brDay, brTime, longDay, parseGuest } from "@/lib/interviews";
+import { GuestField, PublicBooking, PublicInterviews, brDay, brTime, isOnline, longDay, parseGuest, placeLabel, weekdayOf } from "@/lib/interviews";
 
-const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
 /** Código só deste navegador: com ele a pessoa revê o próprio agendamento ao abrir o link de novo. */
 const codeKey = (token: string) => `cffgroup:entrevista:${token}`;
@@ -24,22 +23,23 @@ function newCode(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const FIELDS: { key: GuestField; label: string; type: string; autoComplete: string; placeholder?: string; optional?: boolean }[] = [
+const FIELDS: { key: GuestField; label: string; type: string; autoComplete: string; placeholder?: string }[] = [
   { key: "name", label: "Nome completo", type: "text", autoComplete: "name" },
   { key: "phone", label: "Telefone com DDD", type: "tel", autoComplete: "tel", placeholder: "(11) 99999-9999" },
-  { key: "email", label: "E-mail", type: "email", autoComplete: "email", optional: true },
 ];
 
-/** Página do candidato: escolhe um horário livre e deixa nome e telefone. */
+/** Página do candidato: escolhe a vaga e um horário livre e deixa nome e telefone. */
 export function InterviewBooking({ token }: { token: string }) {
   const [data, setData] = useState<PublicInterviews | null>(null);
   const [error, setError] = useState<string>();
+  const [jobId, setJobId] = useState("");
   const [day, setDay] = useState("");
   const [slotId, setSlotId] = useState("");
-  const [values, setValues] = useState<Record<GuestField, string>>({ name: "", phone: "", email: "" });
+  const [values, setValues] = useState<Record<GuestField, string>>({ name: "", phone: "" });
   const [errors, setErrors] = useState<Partial<Record<GuestField, string>>>({});
   const [code, setCode] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [again, setAgain] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -57,16 +57,25 @@ export function InterviewBooking({ token }: { token: string }) {
     void load();
   }, [load]);
 
+  const jobs = data?.jobs ?? [];
+  // Com uma vaga só, não há o que escolher.
+  const job = jobs.find((j) => j.id === jobId) ?? (jobs.length === 1 ? jobs[0] : null);
+  const needsJob = jobs.length > 1 && !job;
   const days = useMemo(() => {
     const map = new Map<string, PublicInterviews["slots"]>();
-    for (const s of data?.slots ?? []) map.set(brDay(s.start), [...(map.get(brDay(s.start)) ?? []), s]);
+    for (const s of data?.slots ?? []) {
+      if (s.jobId && s.jobId !== job?.id) continue;
+      const list = map.get(brDay(s.start)) ?? [];
+      if (!list.some((x) => x.start === s.start && x.online === s.online)) map.set(brDay(s.start), [...list, s]);
+    }
     return map;
-  }, [data]);
+  }, [data, job?.id]);
   const currentDay = days.has(day) ? day : (days.keys().next().value ?? "");
-  const slot = data?.slots.find((s) => s.id === slotId) ?? null;
+  const slot = (days.get(currentDay) ?? []).find((s) => s.id === slotId) ?? null;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (needsJob) return void toast.error("Escolha a vaga.");
     if (!slot) return void toast.error("Escolha um horário.");
     const guest = parseGuest(values);
     const found = "errors" in guest ? guest.errors : {};
@@ -85,12 +94,14 @@ export function InterviewBooking({ token }: { token: string }) {
       const res = await fetch(`/api/entrevista/${token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, slotId: slot.id, code: mine }),
+        body: JSON.stringify({ ...values, slotId: slot.id, jobId: job?.id, code: mine }),
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok) {
         toast.dismiss();
         setData((d) => d && { ...d, booking: body.booking as PublicBooking });
+        setAgain(false);
+        setCode(null);
         window.scrollTo({ top: 0 });
         return;
       }
@@ -123,22 +134,22 @@ export function InterviewBooking({ token }: { token: string }) {
   }
 
   const { booking } = data;
-  if (booking && !booking.canceled) {
+  if (booking && !booking.canceled && !again) {
     return (
-      <CandidateShell label="Agendar entrevista" tag={data.title}>
-        <Confirmed booking={booking} />
+      <CandidateShell label="Agendar entrevista" tag={booking.jobTitle ?? undefined}>
+        <Confirmed booking={booking} onAgain={() => setAgain(true)} />
       </CandidateShell>
     );
   }
 
   return (
-    <CandidateShell label="Agendar entrevista" tag={data.title}>
+    <CandidateShell label="Agendar entrevista">
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-[32px] font-semibold uppercase leading-tight tracking-[0.01em] text-ink">
           Escolha o horário
           <BrandDot className="ml-1 h-2.5 w-2.5 align-baseline" />
         </h1>
-        <p className="text-sm text-muted">Escolha o dia e a hora da sua entrevista e deixe seus dados. Os horários são de Brasília.</p>
+        <p className="text-sm text-muted">Escolha {jobs.length > 1 ? "a vaga e o horário" : "o horário"} da sua entrevista e deixe seus dados. Os horários são de Brasília.</p>
       </div>
 
       {booking?.canceled && (
@@ -159,69 +170,77 @@ export function InterviewBooking({ token }: { token: string }) {
         </div>
       ) : (
         <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-          <section aria-label="Dia" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
-            <h2 className="font-display text-xl font-bold text-ink">Dia</h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(74px,1fr))] gap-2">
-              {[...days.keys()].map((d) => {
-                const on = d === currentDay;
-                return (
+          {jobs.length > 0 && (
+            <section aria-label="Vaga" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
+              <h2 className="font-display text-xl font-bold text-ink">Vaga</h2>
+              {jobs.length === 1 ? (
+                <p className="text-base text-ink">{jobs[0].title}</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {jobs.map((j) => (
+                    <button
+                      key={j.id}
+                      type="button"
+                      aria-pressed={j.id === job?.id}
+                      onClick={() => {
+                        setJobId(j.id);
+                        if (j.id !== job?.id) setSlotId("");
+                      }}
+                      className={`rounded-[12px] border px-3.5 py-3 text-left text-base font-semibold transition ${choice(j.id === job?.id)}`}
+                    >
+                      {j.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {!needsJob && (
+            <section aria-label="Horário" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
+              <h2 className="font-display text-xl font-bold text-ink">Horário</h2>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
+                {[...days.keys()].map((d) => (
                   <button
                     key={d}
                     type="button"
-                    aria-pressed={on}
+                    aria-pressed={d === currentDay}
                     aria-label={longDay(d)}
                     onClick={() => {
                       setDay(d);
                       if (d !== currentDay) setSlotId("");
                     }}
-                    className={`flex flex-col items-center rounded-[12px] border px-2 py-2.5 transition ${
-                      on ? "border-ink bg-ink text-bg" : "border-border bg-surface-2 text-ink hover:border-border-strong"
-                    }`}
+                    className={`flex flex-col items-center rounded-[12px] border px-2 py-2.5 transition ${choice(d === currentDay)}`}
                   >
-                    <span className="text-xs font-semibold opacity-75">{WEEKDAYS[new Date(`${d}T12:00:00Z`).getUTCDay()]}</span>
-                    <span className="font-display text-2xl font-bold leading-tight tabular-nums">{Number(d.slice(8))}</span>
-                    <span className="text-xs font-semibold opacity-75">{MONTHS[Number(d.slice(5, 7)) - 1]}</span>
+                    <span className="text-sm font-bold">{WEEKDAYS[weekdayOf(d)]}</span>
+                    <span className="text-xs tabular-nums opacity-75">
+                      {d.slice(8)}/{d.slice(5, 7)}
+                    </span>
                   </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section aria-label="Horário" className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
-            <div>
-              <h2 className="font-display text-xl font-bold text-ink">Horário</h2>
-              <p className="text-xs text-muted">{longDay(currentDay)}</p>
-            </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {(days.get(currentDay) ?? []).map((s) => {
-                const on = s.id === slotId;
-                return (
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-2 border-t border-border pt-3 sm:grid-cols-4">
+                {(days.get(currentDay) ?? []).map((s) => (
                   <button
                     key={s.id}
                     type="button"
-                    aria-pressed={on}
-                    aria-label={`Das ${brTime(s.start)} às ${brTime(s.end)}`}
+                    aria-pressed={s.id === slotId}
                     onClick={() => setSlotId(s.id)}
-                    className={`flex flex-col items-center rounded-[12px] border px-2 py-2.5 transition ${
-                      on ? "border-ink bg-ink text-bg" : "border-border bg-surface-2 text-ink hover:border-border-strong"
-                    }`}
+                    className={`flex flex-col items-center rounded-[12px] border px-2 py-2.5 transition ${choice(s.id === slotId)}`}
                   >
                     <span className="text-base font-bold tabular-nums">{brTime(s.start)}</span>
-                    <span className="text-xs tabular-nums opacity-75">até {brTime(s.end)}</span>
+                    <span className="text-xs opacity-75">{s.online ? "Online" : "Presencial"}</span>
                   </button>
-                );
-              })}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section aria-label="Seus dados" className="flex flex-col gap-4 rounded-[14px] border border-border bg-surface p-4">
             <h2 className="font-display text-xl font-bold text-ink">Seus dados</h2>
             {FIELDS.map((f) => (
               <label key={f.key} className="flex flex-col gap-1.5 text-sm">
-                <span className="font-medium text-ink">
-                  {f.label}
-                  {f.optional && <span className="ml-1.5 text-xs font-normal text-muted">(opcional)</span>}
-                </span>
+                <span className="font-medium text-ink">{f.label}</span>
                 <input
                   id={`campo-${f.key}`}
                   type={f.type}
@@ -249,7 +268,7 @@ export function InterviewBooking({ token }: { token: string }) {
 
           <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-border bg-bg/95 px-4 pb-5 pt-3 backdrop-blur">
             <p aria-live="polite" className="text-center text-xs text-muted">
-              {slot ? `${longDay(brDay(slot.start))}, às ${brTime(slot.start)}` : "Escolha um horário"}
+              {needsJob ? "Escolha a vaga" : slot ? `${longDay(brDay(slot.start))}, às ${brTime(slot.start)} · ${slot.online ? "Online" : "Presencial"}` : "Escolha um horário"}
             </p>
             <button
               type="submit"
@@ -265,9 +284,12 @@ export function InterviewBooking({ token }: { token: string }) {
   );
 }
 
-function Confirmed({ booking }: { booking: PublicBooking }) {
+/** Aparência de uma opção que se escolhe tocando. */
+const choice = (on: boolean) => (on ? "border-ink bg-ink text-bg" : "border-border bg-surface-2 text-ink hover:border-border-strong");
+
+function Confirmed({ booking, onAgain }: { booking: PublicBooking; onAgain: () => void }) {
   const past = Date.parse(booking.end ?? booking.start) < Date.now();
-  const isUrl = /^https?:\/\/\S+$/i.test(booking.location ?? "");
+  const online = isOnline(booking.location);
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -284,25 +306,35 @@ function Confirmed({ booking }: { booking: PublicBooking }) {
       <div className="flex gap-4 rounded-[14px] border border-border bg-surface p-5">
         <IconCheckCircle className="mt-1 h-6 w-6 shrink-0 text-ok" />
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-lg font-bold text-ink">{longDay(brDay(booking.start))}</p>
-          <p className="text-base tabular-nums text-ink">
-            {brTime(booking.start)}
-            {booking.end && ` às ${brTime(booking.end)}`} <span className="text-sm text-muted">(horário de Brasília)</span>
+          <p className="text-lg font-bold text-ink">
+            {longDay(brDay(booking.start))}, às {brTime(booking.start)}
           </p>
-          {booking.location && (
-            <p className="mt-2 break-words text-sm text-ink">
-              {isUrl ? (
-                <a href={booking.location} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">
-                  {booking.location}
-                </a>
-              ) : (
-                booking.location
-              )}
-            </p>
+          {booking.jobTitle && <p className="text-sm text-ink">{booking.jobTitle}</p>}
+          <p className="text-sm text-muted">{placeLabel(booking.location)} · horário de Brasília</p>
+          {booking.location && !online && <p className="break-words text-sm text-ink">{booking.location}</p>}
+          {online && !past && (
+            <a
+              href={booking.location!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 break-all text-sm font-semibold text-ink underline underline-offset-2"
+            >
+              {booking.location}
+            </a>
           )}
         </div>
       </div>
-      <p className="text-center text-sm text-muted">Precisa mudar ou cancelar? Fale com o RH da CFFGROUP.</p>
+      {past ? (
+        <button
+          type="button"
+          onClick={onAgain}
+          className="self-center rounded-[12px] border border-border-strong px-4 py-3 text-sm font-semibold text-ink transition hover:bg-ink hover:text-bg"
+        >
+          Marcar outra entrevista
+        </button>
+      ) : (
+        <p className="text-center text-sm text-muted">Precisa mudar ou cancelar? Fale com o RH da CFFGROUP.</p>
+      )}
     </>
   );
 }
