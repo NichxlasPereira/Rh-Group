@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFrequenciaUser } from "@/lib/frequenciaAccess";
 import { parseJob, toJobInfo } from "@/lib/selecao";
+import { dropFreeSlotsOfJobs } from "@/lib/interviewsServer";
 
 /** Edita a vaga (nome, prioridade, status, posições...). */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -18,11 +19,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   return NextResponse.json(toJobInfo(job));
 }
 
-/** Exclui a vaga; os candidatos continuam (com o nome da vaga de origem). */
+/**
+ * Exclui a vaga; os candidatos continuam (com o nome da vaga de origem), com as entrevistas já
+ * marcadas. Os links e os horários livres só dela saem junto.
+ */
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireFrequenciaUser();
   if ("response" in auth) return auth.response;
   const { id } = await params;
-  await prisma.jobOpening.deleteMany({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await dropFreeSlotsOfJobs(tx, [id]);
+    await tx.jobOpening.deleteMany({ where: { id } });
+  });
   return NextResponse.json({ ok: true });
 }

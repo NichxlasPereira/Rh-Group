@@ -668,6 +668,8 @@ model JobOpening {
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   candidates JobCandidate[]
+  interviewSlots InterviewSlot[]
+  interviewLinks InterviewLink[]
 
   @@index([status])
 }
@@ -695,9 +697,66 @@ model JobCandidate {
   createdBy   String?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+  interviews  InterviewBooking[]
 
   @@index([jobId])
   @@index([stage])
+}
+
+// Horário que o RH abre para entrevista. Sem vaga, vale para os links de todas as vagas.
+// Livre = sem agendamento.
+model InterviewSlot {
+  id          String            @id @default(cuid())
+  startsAt    DateTime // instante exato (UTC); na tela, sempre horário de Brasília
+  endsAt      DateTime
+  jobId       String?
+  job         JobOpening?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  interviewer String? // quem entrevista: só o RH vê; dois entrevistadores podem ter o mesmo horário
+  location    String? // endereço ou link da reunião: o candidato vê depois de agendar
+  createdBy   String?
+  createdAt   DateTime          @default(now())
+  booking     InterviewBooking?
+
+  @@index([startsAt])
+  @@index([jobId])
+}
+
+// Link público para o candidato escolher o horário (um mesmo link serve para várias pessoas).
+// O banco guarda só o hash do token.
+model InterviewLink {
+  id        String             @id @default(cuid())
+  jobId     String? // vazio = link geral (o card entra sem vaga)
+  job       JobOpening?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  title     String // nome que o candidato vê na página
+  tokenHash String             @unique
+  expiresAt DateTime
+  createdBy String?
+  createdAt DateTime           @default(now())
+  bookings  InterviewBooking[]
+
+  @@index([jobId])
+}
+
+// Entrevista marcada: liga o horário ao card do candidato no quadro. slotId é único: o próprio
+// banco impede duas pessoas no mesmo horário. Cancelada, solta o horário (slotId vazio).
+model InterviewBooking {
+  id            String         @id @default(cuid())
+  slotId        String?        @unique
+  slot          InterviewSlot? @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  candidateId   String
+  candidate     JobCandidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  linkId        String?
+  link          InterviewLink? @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  // Hash do código que fica no navegador do candidato, para ele rever o próprio agendamento.
+  accessHash    String?        @unique
+  canceledAt    DateTime?
+  canceledStart DateTime? // horário que estava marcado quando foi cancelada
+  createdBy     String? // quem do RH marcou; vazio = o próprio candidato, pelo link
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([candidateId])
+  @@index([linkId])
 }
 
 // Prestador PJ: dias em que o serviço não foi prestado (não é falta: PJ não tem

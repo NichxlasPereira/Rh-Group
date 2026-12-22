@@ -7,6 +7,8 @@ export function proxy(request: NextRequest) {
   // Portal de admissão: o candidato é externo e entra só pelo link privado
   // (token aleatório, validado em cada rota). Fica fora de todas as senhas.
   if (isAdmissionPortal(request.nextUrl.pathname)) return NextResponse.next();
+  // Agendamento de entrevista: o candidato também entra só pelo link (token conferido em cada rota).
+  if (isInterviewBooking(request.nextUrl.pathname)) return NextResponse.next();
   // Portal do colaborador: fora da senha geral do site; cada rota confere a sessão do colaborador.
   if (isEmployeePortal(request.nextUrl.pathname)) return checkPortal(request);
 
@@ -28,6 +30,10 @@ function isAdmissionPortal(p: string): boolean {
     // Botões das mensagens do Slack: valem só com a assinatura do app.
     p.startsWith("/api/slack/")
   );
+}
+
+function isInterviewBooking(p: string): boolean {
+  return p.startsWith("/entrevista/") || p.startsWith("/api/entrevista/");
 }
 
 function isEmployeePortal(p: string): boolean {

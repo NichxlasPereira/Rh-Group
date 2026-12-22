@@ -60,12 +60,12 @@ import {
   stageAfterFeedback,
   todayKey,
 } from "@/lib/selecao";
-import { redirectIfSessionExpired } from "@/lib/sessionClient";
+import { InterviewsData, SlotInfo, shortWhen } from "@/lib/interviews";
 import { Select } from "../Select";
+import { InterviewsView } from "./InterviewsView";
+import { call, cardClass, errorToast } from "./shared";
 
-type View = "quadro" | "funil" | "devolutivas" | "banco";
-
-const cardClass = "overflow-hidden rounded-[14px] neon-cinza border bg-surface";
+type View = "quadro" | "entrevistas" | "funil" | "devolutivas" | "banco";
 
 const STATUS_TONE: Record<JobStatus, string> = {
   aberta: "bg-ok-soft text-ok",
@@ -85,19 +85,6 @@ const FEEDBACK_TONE: Record<FeedbackStatus, string> = {
   com_atraso: "bg-surface-2 text-muted",
 };
 
-async function call<T = unknown>(url: string, method = "GET", body?: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method,
-    headers: body && !(body instanceof FormData) ? { "Content-Type": "application/json" } : undefined,
-    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
-  });
-  if (redirectIfSessionExpired(res, "/frequencia/entrar", "/frequencia")) throw new Error("Sessão expirada.");
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Não foi possível concluir.");
-  return data as T;
-}
-const errorToast = (err: unknown) => toast.error(err instanceof Error ? err.message : "Erro inesperado.");
-
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -106,6 +93,9 @@ async function copy(text: string) {
     toast.error("Não foi possível copiar. Selecione o texto e copie.");
   }
 }
+
+/** Cartão salvo e, se ele saiu do processo, as entrevistas futuras que foram canceladas. */
+type SavedCandidate = CandidateInfo & { freedInterviews?: string[] };
 
 interface Props {
   departments: string[];
@@ -128,11 +118,16 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
   const [feedbackFor, setFeedbackFor] = useState<CandidateInfo | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [interviews, setInterviews] = useState<InterviewsData>({ slots: [], links: [] });
   const today = todayKey();
 
   const load = useCallback(async () => {
     try {
-      const data = await call<{ jobs: JobInfo[]; candidates: CandidateInfo[]; templates: FeedbackTemplate[] }>("/api/frequencia/selecao");
+      const [data, agenda] = await Promise.all([
+        call<{ jobs: JobInfo[]; candidates: CandidateInfo[]; templates: FeedbackTemplate[] }>("/api/frequencia/selecao"),
+        call<InterviewsData>("/api/frequencia/selecao/entrevistas"),
+      ]);
+      setInterviews(agenda);
       setJobs(data.jobs);
       setCandidates(data.candidates);
       setTemplates(data.templates);
@@ -142,7 +137,26 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
   }, []);
   useEffect(() => {
     void load();
+    // Candidatos agendam pelo link a qualquer hora: ao voltar para esta janela, busca o que mudou.
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
   }, [load]);
+
+  /** Próxima entrevista de cada candidato (etiqueta no cartão) e o total de entrevistas a fazer. */
+  const { nextInterview, upcoming } = useMemo(() => {
+    const map = new Map<string, SlotInfo>();
+    let count = 0;
+    const now = new Date().toISOString();
+    for (const s of interviews.slots) {
+      if (!s.booking || s.end < now) continue;
+      count++;
+      if (!map.has(s.booking.candidateId)) map.set(s.booking.candidateId, s);
+    }
+    return { nextInterview: map, upcoming: count };
+  }, [interviews]);
 
   // Botões do cabeçalho (0 = nada pedido ainda).
   const first = useRef({ job: newJobSignal, cand: newCandidateSignal, imp: importSignal });
@@ -161,10 +175,26 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
     onAttentionChange?.(overdue);
   }, [overdue, onAttentionChange]);
 
+  /** O cartão saiu do processo com entrevista marcada: o horário voltou a ficar livre. */
+  function onFreed(c: CandidateInfo, freed: string[] | undefined) {
+    if (!freed?.length) return;
+    toast(`A entrevista de ${c.name} em ${shortWhen(freed[0])} foi cancelada e o horário ficou livre.`, { duration: 7000 });
+    void reloadInterviews();
+  }
+
+  async function reloadInterviews() {
+    try {
+      setInterviews(await call<InterviewsData>("/api/frequencia/selecao/entrevistas"));
+    } catch (err) {
+      errorToast(err);
+    }
+  }
+
   async function saveCandidate(c: CandidateInfo) {
     try {
-      const saved = await call<CandidateInfo>(`/api/frequencia/selecao/candidatos/${c.id}`, "PATCH", c);
+      const { freedInterviews, ...saved } = await call<SavedCandidate>(`/api/frequencia/selecao/candidatos/${c.id}`, "PATCH", c);
       setCandidates((list) => list.map((x) => (x.id === saved.id ? saved : x)));
+      onFreed(saved, freedInterviews);
       return saved;
     } catch (err) {
       errorToast(err);
@@ -196,17 +226,20 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
   }
 
   async function removeCandidate(c: CandidateInfo) {
-    if (!window.confirm(`Excluir ${c.name} do processo seletivo?`)) return;
+    const slot = nextInterview.get(c.id);
+    const warning = slot ? ` A entrevista de ${shortWhen(slot.start)} será cancelada e o horário volta a ficar livre.` : "";
+    if (!window.confirm(`Excluir ${c.name} do processo seletivo?${warning}`)) return;
     try {
       await call(`/api/frequencia/selecao/candidatos/${c.id}`, "DELETE");
       setCandidates((list) => list.filter((x) => x.id !== c.id));
+      if (slot) void reloadInterviews();
     } catch (err) {
       errorToast(err);
     }
   }
 
   async function removeJob(j: JobInfo) {
-    if (!window.confirm(`Excluir a vaga “${j.title}”? Os candidatos continuam, com a vaga de origem.`)) return;
+    if (!window.confirm(`Excluir a vaga “${j.title}”? Os candidatos e as entrevistas marcadas continuam; os links e os horários livres só dela saem.`)) return;
     try {
       await call(`/api/frequencia/selecao/vagas/${j.id}`, "DELETE");
       await load();
@@ -236,6 +269,7 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
       <SectorSlider
         options={[
           { key: "quadro", label: "Quadro", count: inProcess },
+          { key: "entrevistas", label: "Calendário de entrevistas", count: upcoming },
           { key: "funil", label: "Funil das vagas", count: openJobs },
           { key: "devolutivas", label: "Devolutivas", count: pending },
           { key: "banco", label: "Banco de talentos", count: pool },
@@ -244,7 +278,18 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
         onChange={(k) => setView(k as View)}
       />
 
-      {jobs.length === 0 && candidates.length === 0 ? (
+      {view === "entrevistas" ? (
+        <InterviewsView
+          data={interviews}
+          jobs={jobs}
+          candidates={candidates}
+          onChange={setInterviews}
+          onOpenCandidate={(id) => {
+            const c = candidates.find((x) => x.id === id);
+            if (c) setEditingCandidate(c);
+          }}
+        />
+      ) : jobs.length === 0 && candidates.length === 0 ? (
         <div className={cardClass}>
           <EmptyState
             icon={<IconFunnel className="h-6 w-6" />}
@@ -276,6 +321,7 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
           jobs={jobs}
           candidates={candidates}
           today={today}
+          interviews={nextInterview}
           jobFilter={jobFilter}
           onJobFilter={setJobFilter}
           onMove={move}
@@ -320,8 +366,11 @@ export function SelecaoPanel({ departments, newJobSignal, newCandidateSignal, im
         jobs={jobs}
         defaultJobId={jobFilter}
         onClose={() => setEditingCandidate(null)}
-        onSaved={(saved, isNew) => {
+        onSaved={({ freedInterviews, ...saved }, isNew) => {
           setEditingCandidate(null);
+          onFreed(saved, freedInterviews);
+          // O nome também aparece no calendário.
+          void reloadInterviews();
           setCandidates((list) => (isNew ? [saved, ...list] : list.map((x) => (x.id === saved.id ? saved : x))));
         }}
       />
@@ -635,6 +684,7 @@ function BoardView({
   jobs,
   candidates,
   today,
+  interviews,
   jobFilter,
   onJobFilter,
   onMove,
@@ -646,6 +696,7 @@ function BoardView({
   jobs: JobInfo[];
   candidates: CandidateInfo[];
   today: string;
+  interviews: Map<string, SlotInfo>;
   jobFilter: string;
   onJobFilter: (id: string) => void;
   onMove: (c: CandidateInfo, stage: Stage) => void;
@@ -760,6 +811,7 @@ function BoardView({
                     c={c}
                     color={(c.jobId && colors.get(c.jobId)) || NO_JOB_COLOR}
                     today={today}
+                    interview={interviews.get(c.id) ?? null}
                     showJob={!jobFilter}
                     dragging={dragId === c.id}
                     onDragStart={() => setDragId(c.id)}
@@ -1020,6 +1072,7 @@ function CandidateCard({
   c,
   color,
   today,
+  interview,
   showJob,
   dragging,
   onDragStart,
@@ -1032,6 +1085,7 @@ function CandidateCard({
   c: CandidateInfo;
   color: string;
   today: string;
+  interview: SlotInfo | null;
   showJob: boolean;
   dragging: boolean;
   onDragStart: () => void;
@@ -1089,6 +1143,15 @@ function CandidateCard({
           </span>
         )}
         <span className="pr-6 text-[13.5px] font-medium leading-5 text-ink">{c.name}</span>
+        {interview && (
+          <span
+            title={`Entrevista marcada para ${shortWhen(interview.start)}`}
+            className="inline-flex items-center gap-1 self-start rounded-[4px] bg-ok-soft px-1.5 py-px text-[11.5px] font-semibold text-ok"
+          >
+            <IconCalendar className="h-3.5 w-3.5" />
+            Entrevista {shortWhen(interview.start)}
+          </span>
+        )}
         {(since || leaves || c.notes || c.contact || fb === "pendente" || fb === "atrasada" || fb === "no_prazo") && (
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-muted">
             {(fb === "pendente" || fb === "atrasada") && (
@@ -1546,7 +1609,7 @@ function CandidateModal({
   jobs: JobInfo[];
   defaultJobId: string;
   onClose: () => void;
-  onSaved: (c: CandidateInfo, isNew: boolean) => void;
+  onSaved: (c: SavedCandidate, isNew: boolean) => void;
 }) {
   const existing = editing && editing !== "new" ? editing : null;
   const empty = (): CandidateInfo => ({
@@ -1579,7 +1642,7 @@ function CandidateModal({
     e.preventDefault();
     setSaving(true);
     try {
-      const saved = await call<CandidateInfo>(
+      const saved = await call<SavedCandidate>(
         existing ? `/api/frequencia/selecao/candidatos/${existing.id}` : "/api/frequencia/selecao/candidatos",
         existing ? "PATCH" : "POST",
         form

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFrequenciaUser } from "@/lib/frequenciaAccess";
 import { parseCandidate, toCandidateInfo } from "@/lib/selecao";
+import { releaseFutureInterviews } from "@/lib/interviewsServer";
 
 /** Atualiza o candidato (fase, datas, devolutiva...). */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +18,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     where: { id },
     data: { ...parsed.data, jobId: job?.id ?? null, jobTitle: job?.title ?? current.jobTitle },
   });
-  return NextResponse.json(toCandidateInfo(candidate));
+  // Reprovado, desistiu ou banco: a entrevista que ainda ia acontecer solta o horário.
+  const freedInterviews = candidate.stage === current.stage ? [] : await releaseFutureInterviews(id, candidate.stage);
+  return NextResponse.json({ ...toCandidateInfo(candidate), freedInterviews });
 }
 
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

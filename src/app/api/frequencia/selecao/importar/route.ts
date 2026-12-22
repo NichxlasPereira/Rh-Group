@@ -4,12 +4,17 @@ import { requireFrequenciaUser } from "@/lib/frequenciaAccess";
 import { readXlsx } from "@/lib/xlsx";
 import { planImport } from "@/lib/selecaoImport";
 import { saveTemplates } from "@/lib/selecaoServer";
+import type { Stage } from "@/lib/selecao";
+import { nameKey } from "@/lib/interviews";
+import { dropFreeSlotsOfJobs } from "@/lib/interviewsServer";
 
+const IN_PROCESS: Stage[] = ["fase1", "fase2", "fase3"];
 const MAX_BYTES = 10 * 1024 * 1024;
 
 /**
  * Importa a planilha "Acompanhamento de vagas" (.xlsx). Com apply=0 só mostra o que
- * entraria; com apply=1 substitui as vagas e candidatos do sistema pelos da planilha.
+ * entraria; com apply=1 substitui as vagas e candidatos do sistema pelos da planilha
+ * (quem tem entrevista marcada fica).
  */
 export async function POST(request: NextRequest) {
   const auth = await requireFrequenciaUser();
@@ -41,14 +46,42 @@ export async function POST(request: NextRequest) {
   if (form?.get("apply") !== "1") return NextResponse.json({ preview: summary });
 
   await prisma.$transaction(async (tx) => {
-    await tx.jobCandidate.deleteMany({});
-    await tx.jobOpening.deleteMany({});
+    // Quem tem entrevista marcada continua no quadro: apagar o card soltaria um horário já combinado.
+    const waiting = await tx.jobCandidate.findMany({
+      where: { interviews: { some: { slot: { is: { startsAt: { gt: new Date() } } } } } },
+      select: { id: true, name: true },
+    });
+    await tx.jobCandidate.deleteMany({ where: { id: { notIn: waiting.map((c) => c.id) } } });
+    const oldJobs = await tx.jobOpening.findMany({ select: { id: true, title: true } });
     const ids = new Map<string, string>();
+    const byTitle = new Map<string, string>();
     for (const { key, ...job } of plan.jobs) {
-      ids.set(key, (await tx.jobOpening.create({ data: { ...job, createdBy: auth.user.name } })).id);
+      const { id } = await tx.jobOpening.create({ data: { ...job, createdBy: auth.user.name } });
+      ids.set(key, id);
+      if (!byTitle.has(nameKey(job.title))) byTitle.set(nameKey(job.title), id);
     }
+    // Vaga que continua na planilha: horários, links e candidatos com entrevista passam para a nova.
+    for (const old of oldJobs) {
+      const jobId = byTitle.get(nameKey(old.title));
+      if (!jobId) continue;
+      await tx.interviewSlot.updateMany({ where: { jobId: old.id }, data: { jobId } });
+      await tx.interviewLink.updateMany({ where: { jobId: old.id }, data: { jobId } });
+      await tx.jobCandidate.updateMany({ where: { jobId: old.id }, data: { jobId } });
+    }
+    const oldIds = oldJobs.map((j) => j.id);
+    await dropFreeSlotsOfJobs(tx, oldIds);
+    await tx.jobOpening.deleteMany({ where: { id: { in: oldIds } } });
     for (const { jobKey, ...c } of plan.candidates) {
-      await tx.jobCandidate.create({ data: { ...c, jobId: jobKey ? (ids.get(jobKey) ?? null) : null, createdBy: auth.user.name } });
+      const data = { ...c, jobId: jobKey ? (ids.get(jobKey) ?? null) : null };
+      // Mesmo nome de quem ficou por causa da entrevista: completa o card em vez de repetir. O que a
+      // planilha não traz (telefone, por exemplo) fica como está, e quem tem entrevista não sai do processo.
+      const kept = waiting.findIndex((w) => nameKey(w.name) === nameKey(c.name));
+      if (kept >= 0) {
+        const filled = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== null)) as Partial<typeof data>;
+        if (!IN_PROCESS.includes(c.stage)) delete filled.stage;
+        await tx.jobCandidate.update({ where: { id: waiting.splice(kept, 1)[0].id }, data: filled });
+      }
+      else await tx.jobCandidate.create({ data: { ...data, createdBy: auth.user.name } });
     }
   });
   if (plan.templates.length) await saveTemplates(plan.templates);

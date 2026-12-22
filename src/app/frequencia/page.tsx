@@ -129,7 +129,7 @@ const SECTION_COPY: Record<AttendanceTabKey, { title: string; description: strin
   },
   selecao: {
     title: "Processos seletivos",
-    description: "Quadro dos candidatos por fase, funil de cada vaga, devolutivas e banco de talentos.",
+    description: "Quadro dos candidatos por fase, calendário de entrevistas, funil de cada vaga, devolutivas e banco de talentos.",
   },
   offboarding: {
     title: "Offboarding",
