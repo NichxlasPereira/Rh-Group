@@ -137,6 +137,10 @@ Configuração (usa a mesma conta de serviço do Drive):
 2. Na planilha → **Compartilhar** → o e-mail da conta de serviço como **Editor** (funciona também com planilha de Gmail pessoal).
 3. No Railway: `GOOGLE_SHEETS_ID` = o trecho de `docs.google.com/spreadsheets/d/`**`ID`**`/edit`; opcional `GOOGLE_SHEETS_TAB_GID` = o número depois de `gid=` no endereço da aba (sem ele, usa a primeira aba).
 
+## Entrevistas (processos seletivos)
+
+Em **Seleção → Calendário de entrevistas**, o RH abre horários (um dia ou um período, sem feriados; para todas as vagas ou só uma) e gera um link, de uma vaga ou geral. Pelo link (`/entrevista/<token>`, sem senha; o banco guarda só o hash) o candidato vê só os horários livres, deixa nome e telefone e confirma: o card dele entra na Fase 1 do quadro, ligado à entrevista. Um índice único no banco impede dois candidatos no mesmo horário. O RH remarca ou cancela pelo calendário; o sistema não avisa o candidato, mas o link dele mostra a mudança. Card que vai para Reprovado, Desistiu ou Banco de talentos solta o horário. Todos os horários são de Brasília.
+
 ## Modelo de dados
 
 - **Material**: nome, categoria, unidade, quantidade, estoque mínimo, local, fornecedor, preço e link de compra.
