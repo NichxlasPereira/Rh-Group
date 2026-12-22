@@ -96,8 +96,12 @@
   --font-mono: var(--font-jetbrains-mono);
 }
 
-* {
-  border-color: var(--border);
+/* Cor padrão das bordas. Fica na camada base para as classes border-* (critical, accent,
+   border-strong, transparent...) valerem: CSS fora de camada venceria os utilitários. */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 body {

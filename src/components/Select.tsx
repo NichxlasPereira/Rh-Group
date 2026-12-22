@@ -187,7 +187,8 @@ export function Select({ value, onChange, children, className = "", disabled, id
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={ariaLabel ? `${ariaLabel}: ${selected?.label ?? ""}` : undefined}
-        className={`${className} inline-flex cursor-pointer items-center gap-2 text-left disabled:cursor-not-allowed ${open ? "border-accent" : ""}`}
+        // Aberto: contorno de destaque (com erro, continua vermelho). Como variante, vence o border-border do className.
+        className={`${className} inline-flex cursor-pointer items-center gap-2 text-left disabled:cursor-not-allowed aria-expanded:not-[.border-critical]:border-accent`}
       >
         {/* Todas as opções no mesmo lugar (invisíveis): o campo fica com a largura da maior, como o do navegador. */}
         <span className="grid min-w-0 flex-1">
